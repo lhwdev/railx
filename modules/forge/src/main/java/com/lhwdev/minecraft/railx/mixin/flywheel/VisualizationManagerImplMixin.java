@@ -53,7 +53,7 @@ public abstract class VisualizationManagerImplMixin {
 	
 	@Inject(method = "beginFrame", at = @At(value = "INVOKE", target = "Ldev/engine_room/flywheel/api/task/Plan;" +
 		"execute(Ldev/engine_room/flywheel/api/task/TaskExecutor;Ljava/lang/Object;)V"))
-	private void beforeFrame(RenderContext context, CallbackInfo ci) {
+	private void railx$beforeFrame(RenderContext context, CallbackInfo ci) {
 		railx$managers.beforeFrame(level);
 	}
 	

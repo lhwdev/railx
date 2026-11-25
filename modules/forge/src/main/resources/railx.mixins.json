@@ -26,6 +26,7 @@
     "common.manualStation.CarriageContraptionEntityMixin",
     "common.manualStation.TrainMixin",
     "common.reservedSignal.SignalBlockEntityMixin",
+    "compat.createrailwaysnavigator.RouteScanMixin",
     "compat.electroenergetics.CatenaryModuleMixin",
     "compat.electroenergetics.PantographMovementBehaviourMixin",
     "compat.pantographsandwires.CantileverBlockMixin",

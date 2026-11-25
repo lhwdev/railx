@@ -99,6 +99,9 @@ class NavigationMixin implements SplittingNavigation {
 	TrackGraph trackGraphForFindPathTo(TrackGraph original) {
 		var graph = original;
 		if(graph == null) return null;
+		if(TrackGraphForSplitUtils.getConnectedGraphs(graph).isEmpty())
+			return graph;
+		
 		if(graph instanceof AllConnectedTrackGraphs merged) graph = merged.getBase(); // temporary
 		return new PropagatingTrackGraph(Create.RAILWAYS, graph);
 	}
@@ -171,6 +174,9 @@ class NavigationMixin implements SplittingNavigation {
 		if(graph instanceof PropagatingTrackGraph)
 			return graph; // called from findPathTo; reusing graph to provide graphs to backTracking
 		if(graph instanceof AllConnectedTrackGraphs merged) graph = merged.getBase(); // temporary
+		if(TrackGraphForSplitUtils.getConnectedGraphs(graph).isEmpty())
+			return graph;
+		
 		return new PropagatingTrackGraph(Create.RAILWAYS, graph);
 	}
 	
@@ -182,8 +188,11 @@ class NavigationMixin implements SplittingNavigation {
 	@ModifyExpressionValue(method = "search(DDZLjava/util/ArrayList;" +
 		"Lcom/simibubi/create/content/trains/entity/Navigation$StationTest;)V",
 		at = @At(value = "MIXINEXTRAS:EXPRESSION"), require = 0)
-	boolean isTrainNotReachable(boolean original, @Local(index = 13) Train otherTrain) {
-		return !TrackGraphConnectedIdUtils.isReachableTo(train, otherTrain);
+	boolean isTrainNotReachable(
+		boolean original, @Local(index = 8) TrackGraph graph,
+		@Local(index = 13) Train otherTrain
+	) {
+		return original && !TrackGraphConnectedIdUtils.isReachableTo(graph, otherTrain.graph);
 	}
 	
 	@Redirect(method = "search(DDZLjava/util/ArrayList;" +
@@ -196,7 +205,7 @@ class NavigationMixin implements SplittingNavigation {
 			instance.carriages.getLast().getTrailingPoint()
 		).map(tp -> {
 			var graph = TravelingPointSplitUtils.getDestinationGraph(tp);
-			if(graph == null) graph = this.train.graph;
+			if(graph == null) graph = instance.graph;
 			return new SlotObjects.TrainEndpointEdge(graph, tp);
 		});
 	}

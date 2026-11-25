@@ -3,7 +3,9 @@ package com.lhwdev.minecraft.railx.advancedRoller
 import com.copycatsplus.copycats.foundation.copycat.ICopycatBlock
 import com.copycatsplus.copycats.foundation.copycat.ICopycatBlockEntity
 import com.copycatsplus.copycats.foundation.copycat.multistate.IMultiStateCopycatBlockEntity
+import com.lhwdev.minecraft.railx.advancedRoller.AdvancedRollerBlockEntity.AdvancedRollingMode
 import com.lhwdev.minecraft.railx.compat.CompatMods
+import com.lhwdev.minecraft.railx.utils.math.fraction
 import com.simibubi.create.content.contraptions.actors.roller.PaveTask
 import com.simibubi.create.content.contraptions.actors.roller.RollerBlock
 import com.simibubi.create.content.contraptions.actors.roller.RollerMovementBehaviour
@@ -37,19 +39,17 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties
 import net.minecraft.world.level.block.state.properties.SlabType
 import net.minecraft.world.phys.Vec3
 import java.lang.invoke.MethodHandles
-import kotlin.math.abs
-import kotlin.math.floor
 
 class AdvancedRollerMovementBehavior : RollerMovementBehaviour() {
 	
-	fun advancedMode(context: MovementContext): AdvancedRollerBlockEntity.AdvancedRollingMode =
-		AdvancedRollerBlockEntity.AdvancedRollingMode.Options[context.blockEntityData.getInt("ScrollValue")]
+	fun advancedMode(context: MovementContext): AdvancedRollingMode =
+		AdvancedRollingMode.Options[context.blockEntityData.getInt("ScrollValue")]
 	
 	fun filterStack(context: MovementContext): ItemStack =
 		ItemStack.parseOptional(context.world.registryAccess(), context.blockEntityData.getCompound("Filter"))
 	
 	override fun getPositionsToBreak(context: MovementContext, visitedPos: BlockPos): List<BlockPos> {
-		if(advancedMode(context) != AdvancedRollerBlockEntity.AdvancedRollingMode.TunnelPave) return emptyList()
+		if(advancedMode(context) != AdvancedRollingMode.TunnelPave) return emptyList()
 		
 		val filter = context.filterFromBE
 		val positions = ArrayList<BlockPos>()
@@ -99,11 +99,11 @@ class AdvancedRollerMovementBehavior : RollerMovementBehaviour() {
 		val stack = context.filterFromBE.item()
 		val stateToPaveWith = getStateToPaveWith(stack)
 		
-		val ceilPos = BlockPos.containing(x.toDouble(), y.toDouble(), z.toDouble());
+		val ceilPos = BlockPos.containing(x.toDouble(), y.toDouble(), z.toDouble())
 		val ceilState = level.getBlockState(ceilPos)
 		val previousCeilHeight = getExistingHeight(ceilState)
 		
-		val height = getExpectedHeight(y - floor(y), stateToPaveWith)
+		val height = getExpectedHeight(y.fraction, stateToPaveWith)
 		for(offsetY in (if(previousCeilHeight == 0) 2 else 3) downTo startingY) {
 			val pos = ceilPos.above(offsetY)
 			val paveHeight = when(offsetY) {
@@ -216,120 +216,73 @@ class AdvancedRollerMovementBehavior : RollerMovementBehaviour() {
 	
 	override fun triggerPaver(context: MovementContext, basePos: BlockPos) {
 		val stateToPaveWith = getStateToPaveWith(context)
+		
 		val mode = advancedMode(context)
-		if(mode != AdvancedRollerBlockEntity.AdvancedRollingMode.TunnelPave && stateToPaveWith.isAir) return
+		val wide = mode == AdvancedRollingMode.SmoothWideFill || mode == AdvancedRollingMode.WideFill
+		if(mode != AdvancedRollingMode.TunnelPave && stateToPaveWith.isAir) return
 		
-		var paveResult = PaveResult.PASS
-		var yOffset = 0
+		val anchors = ArrayList<WideFillPlan.Anchor>()
+		val profile = createHeightProfileForTracks(context)
+		if(profile == null) {
+			anchors += WideFillPlan.Anchor(basePos, height = 16)
+		} else for(coords in profile.keys()) {
+			val heightF = profile[coords]
+			val height = getExpectedHeight(y = heightF.fraction, stateToPaveWith = stateToPaveWith)
+			val pos = BlockPos.containing(coords.first.toDouble(), heightF.toDouble(), coords.second.toDouble())
+			anchors += WideFillPlan.Anchor(pos, height)
+		}
+		if(anchors.isEmpty()) return
 		
-		data class Pave(val pos: BlockPos, val height: Int) {
-			fun maxOf(other: Pave): Pave = when {
-				other.height > height -> other
-				height > other.height -> this
-				other.pos.y > pos.y -> other
-				pos.y > other.pos.y -> this
-				else -> this
-			}
+		val depth = if(mode == AdvancedRollingMode.TunnelPave) 0 else AllConfigs.server().kinetics.rollerFillDepth.get()
+		
+		val supportState = applyHeightToState(stateToPaveWith, height = 16)
+		fun stateFor(target: WideFillPlan.Target): BlockState = when {
+			!target.surface -> supportState
+			else -> applyHeightToState(stateToPaveWith, target.height)
 		}
 		
-		val paveSet = ArrayList<Pave>()
-		val profileForTracks = createHeightProfileForTracks(context)
-		if(profileForTracks == null) paveSet += Pave(basePos, height = 16)
-		else for(coords in profileForTracks.keys()) {
-			val height = profileForTracks[coords]
-			val layer = getExpectedHeight(height - floor(height), stateToPaveWith)
-			val targetPosition =
-				BlockPos.containing(coords.first.toDouble(), height.toDouble(), coords.second.toDouble())
-			paveSet.add(Pave(targetPosition, height = layer))
+		val plan = if(wide) WideFillPlan(anchors, mode == AdvancedRollingMode.SmoothWideFill, depth) { target ->
+			val state = stateFor(target)
+			!state.isAir && testFillTarget(context.world, target.pos, state, target.height) != PaveResult.FAIL
+		} else null
+		val layers = plan?.layers?.asSequence() ?: sequence {
+			val topLayer = LongOpenHashSet()
+			for(yOffset in 0..depth) {
+				val currentLayer = LongObjectHashMap<WideFillPlan.Target>()
+				for((pos, height) in anchors) {
+					val pos = BlockPos.of(pos.asLong()).below(yOffset)
+					val key = (pos.x.toLong() shl 32) or (pos.z.toLong() and 0xffffffffL)
+					currentLayer[key] = WideFillPlan.Target(pos, height, surface = false, depth = yOffset)
+				}
+				val layer = ArrayList<WideFillPlan.Target>()
+				for((key, target) in currentLayer.entries) {
+					if(topLayer.add(key) && target.height > 0)
+						layer += target.copy(pos = target.pos.above(), surface = true)
+					layer += target.copy(height = 16)
+				}
+				yield(layer)
+			}
 		}
-		
-		if(paveSet.isEmpty()) return
-		
-		fun keyOf(pos: BlockPos): Long = (pos.x.toLong() shl 32) or (pos.z.toLong() and 0xffffffffL)
-		
-		val topLayer = LongOpenHashSet()
-		
-		while(true) {
-			if(yOffset > AllConfigs.server().kinetics.rollerFillDepth.get()) {
-				paveResult = PaveResult.FAIL
-				break
-			}
-			
-			val currentLayer = LongObjectHashMap<Pave>()
-			
-			/**
-			 * @param slope 1 block lower on distance `slope`
-			 */
-			fun fillWide(slope: Int) {
-				for(anchor in paveSet) {
-					val anchorHeight = anchor.height
-					val radius = (yOffset * 16 + anchorHeight) * slope / 16
-					
-					for(i in -radius..radius) for(j in -radius..radius) {
-						val distance = abs(i) + abs(j)
-						if(distance > radius) continue
-						
-						val pos = anchor.pos.offset(i, -yOffset, j)
-						val key = keyOf(pos)
-						
-						val previous = currentLayer[key]
-						val height = yOffset * 16 + anchorHeight - distance * 16 / slope
-						
-						val current = Pave(pos, height = height.coerceIn(0, 16))
-						currentLayer[key] = if(previous == null) current else current.maxOf(previous)
-					}
-				}
-			}
-			
-			when(mode) {
-				AdvancedRollerBlockEntity.AdvancedRollingMode.WideFill -> fillWide(slope = 1)
-				
-				AdvancedRollerBlockEntity.AdvancedRollingMode.SmoothWideFill -> fillWide(slope = 8)
-				
-				else -> for(anchor in paveSet) {
-					val pos = anchor.pos.below(yOffset)
-					currentLayer[keyOf(pos)] = Pave(pos, anchor.height)
-				}
-			}
-			
+		var paveResult = PaveResult.FAIL
+		for((yOffset, layer) in layers.withIndex()) {
 			var completelyBlocked = true
 			var anyBlockPlaced = false
-			
-			val iterator = currentLayer.entries.iterator()
-			while(iterator.hasNext()) {
-				val entry = iterator.next()
-				val key = entry.key
-				val pave = entry.value
-				val (currentPos, height) = pave
-				if(key !in topLayer) {
-					if(height > 0) {
-						val layeredState = applyHeightToState(stateToPaveWith, height)
-						tryFill0(context, currentPos.above(), layeredState, height)
-					}
-					topLayer += key
-				}
-				
-				val fullState = applyHeightToState(stateToPaveWith, height = 16)
-				
-				// if(fullState.block == AllBlocks.GravelLayer)
-				// 	fullState = Blocks.GRAVEL.defaultBlockState()
-				
-				paveResult = tryFill0(context, currentPos, fullState, height = 16)
-				if(paveResult != PaveResult.FAIL) completelyBlocked = false
-				if(paveResult == PaveResult.SUCCESS) anyBlockPlaced = true
+			for(target in layer) {
+				val result = tryFill0(context, target.pos, stateFor(target), target.height)
+				// Column modes retain their original best-effort surface placement.
+				if(!wide && target.surface) continue
+				if(result != PaveResult.FAIL) completelyBlocked = false
+				if(result == PaveResult.SUCCESS) anyBlockPlaced = true
 			}
-			
-			if(anyBlockPlaced) paveResult = PaveResult.SUCCESS
-			else if(!completelyBlocked || yOffset == 0) paveResult = PaveResult.PASS
-			
+			paveResult = when {
+				anyBlockPlaced -> PaveResult.SUCCESS
+				!completelyBlocked || yOffset == 0 -> PaveResult.PASS
+				else -> PaveResult.FAIL
+			}
 			if(paveResult == PaveResult.SUCCESS && stateToPaveWith.block is FallingBlock)
 				paveResult = PaveResult.PASS
 			if(paveResult != PaveResult.PASS) break
-			if(mode == AdvancedRollerBlockEntity.AdvancedRollingMode.TunnelPave) break
-			
-			yOffset++
 		}
-		
 		if(paveResult == PaveResult.SUCCESS) {
 			context.data.putInt("WaitingTicks", 2)
 			context.data.put("LastPos", NbtUtils.writeBlockPos(basePos))
@@ -347,6 +300,41 @@ class AdvancedRollerMovementBehavior : RollerMovementBehaviour() {
 		height: Int,
 	): PaveResult {
 		val level = context.world
+		val result = testFillTarget(level, targetPos, toPlace, height)
+		if(result != PaveResult.SUCCESS) return result
+		val block = toPlace.block
+		
+		val filter = context.getFilterFromBE()
+		if(!consumeItem(context, filter, simulate = true))
+			return PaveResult.FAIL
+		
+		if(!consumeItem(context, filter, simulate = false))
+			return PaveResult.FAIL
+		
+		val success = level.setBlockAndUpdate(targetPos, toPlace)
+		if(!success) return PaveResult.FAIL
+		
+		val stack = filter.item()
+		val item = stack.item
+		val state = level.getBlockState(targetPos)
+		if(item is BlockItem && state.`is`(block)) {
+			// emulate BlockItem.place
+			// do not apply updateBlockStateFromTag
+			PaveReflection.BlockItem_updateCustomBlockEntityTag(item, targetPos, level, player = null, stack, state)
+			
+			// -> emulate updateBlockEntityComponents()
+			val blockEntity = level.getBlockEntity(targetPos)
+			if(blockEntity != null) {
+				blockEntity.applyComponentsFromItemStack(stack)
+				blockEntity.setChanged()
+			}
+		}
+		
+		return PaveResult.SUCCESS
+	}
+	
+	/** SUCCESS means placement is possible; inventory is checked only when actually placing. */
+	private fun testFillTarget(level: Level, targetPos: BlockPos, toPlace: BlockState, height: Int): PaveResult {
 		if(!level.isLoaded(targetPos)) return PaveResult.FAIL
 		
 		val existing = level.getBlockState(targetPos)
@@ -362,33 +350,9 @@ class AdvancedRollerMovementBehavior : RollerMovementBehaviour() {
 			(!existing.getCollisionShape(level, targetPos).isEmpty || existing.`is`(BlockTags.PORTALS))
 		) return PaveResult.FAIL
 		
-		val filter = context.getFilterFromBE()
-		if(!consumeItem(context, filter, simulate = true))
-			return PaveResult.FAIL
-		
-		if(!consumeItem(context, filter, simulate = false))
-			return PaveResult.FAIL
-		
-		val success = level.setBlockAndUpdate(targetPos, toPlace)
-		
-		val stack = filter.item()
-		val item = stack.item
-		val state = level.getBlockState(targetPos)
-		if(success && item is BlockItem && state.`is`(block)) {
-			// emulate BlockItem.place
-			// do not apply updateBlockStateFromTag
-			PaveReflection.BlockItem_updateCustomBlockEntityTag(item, targetPos, level, player = null, stack, state)
-			
-			// -> emulate updateBlockEntityComponents()
-			val blockEntity = level.getBlockEntity(targetPos)
-			if(blockEntity != null) {
-				blockEntity.applyComponentsFromItemStack(stack)
-				blockEntity.setChanged()
-			}
-		}
-		
 		return PaveResult.SUCCESS
 	}
+	
 	
 	protected fun consumeItem(context: MovementContext, filter: FilterItemStack, simulate: Boolean): Boolean {
 		val held = ItemHelper.extract(

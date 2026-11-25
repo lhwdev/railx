@@ -37,11 +37,29 @@ fun TrackGraph.updateConnectedIdForAllConnected(connectedId: UUID) {
 	}
 }
 
+val TrackGraph.baseGraph: TrackGraph
+	get() = if(this is MergedTrackGraphBase) base else this
+
+val TrackGraph.rootGraph: TrackGraph
+	get() {
+		var limit = 0
+		var graph = this
+		while(graph is MergedTrackGraphBase) {
+			graph = graph.base
+			if(++limit > 100) throw IllegalStateException("recursive track graph")
+		}
+		return graph
+	}
+
 infix fun TrackGraph?.isReachableTo(other: TrackGraph?): Boolean {
 	if(this == null) return false
 	if(other == null) return false
 	if(this == other) return true
-	return connectedId?.let { it == other.connectedId } == true
+	
+	val base = rootGraph
+	val otherBase = other.rootGraph
+	if(base === otherBase) return true
+	return base.connectedId?.let { it == otherBase.connectedId } == true
 }
 
 infix fun Train.isReachableTo(other: Train): Boolean =

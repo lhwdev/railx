@@ -12,6 +12,7 @@ import net.minecraft.world.item.BlockItem
 import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.gameevent.GameEvent
+import kotlin.math.min
 
 
 class GravelLayerBlockItem(block: Block, properties: Properties) : BlockItem(block, properties) {
@@ -42,17 +43,19 @@ class GravelLayerBlockItem(block: Block, properties: Properties) : BlockItem(blo
 					.coerceIn(1, 8)
 			}
 			
-			if(stack.count >= layers || player.hasInfiniteMaterials()) {
-				val previous = state.getValue(Layers)
-				if(layers > previous) state = state.setValue(Layers, layers)
-			} else {
-				layers = 1
+			if(!player.hasInfiniteMaterials()) {
+				layers = min(layers, stack.count)
+				if(layers <= 0) return InteractionResult.FAIL
 			}
+			
+			val previous = state.getValue(Layers)
+			if(layers > previous) state = state.setValue(Layers, layers)
 		}
 		
 		if(!placeBlock(context, state))
 			return InteractionResult.FAIL
 		
+		// below: copy of BlockItem.place
 		var stateAtPos = level.getBlockState(pos)
 		if(stateAtPos.`is`(state.block)) {
 			stateAtPos = BlockItemUtils.updateBlockStateFromTag(pos, level, stack, stateAtPos)
