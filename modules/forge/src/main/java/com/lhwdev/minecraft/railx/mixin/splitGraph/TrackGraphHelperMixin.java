@@ -1,5 +1,6 @@
 package com.lhwdev.minecraft.railx.mixin.splitGraph;
 
+import com.lhwdev.minecraft.railx.splitGraph.SplitGraph;
 import com.lhwdev.minecraft.railx.splitGraph.block.SplitGraphTrack;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -32,6 +33,7 @@ public class TrackGraphHelperMixin {
 		Vec3 targetAxis,
 		CallbackInfoReturnable<TrackGraphLocation> cir
 	) {
+		if(!SplitGraph.getEnabled()) return;
 		var state = level.getBlockState(pos);
 		if(state.getBlock() instanceof SplitGraphTrack split) {
 			cir.setReturnValue(split.getGraphLocation(level, pos, targetDirection, targetAxis));
@@ -52,7 +54,7 @@ public class TrackGraphHelperMixin {
 		@Nullable TrackNodeLocation connectedTo,
 		Operation<Collection<TrackNodeLocation.DiscoveredLocation>> original
 	) {
-		if(state.getBlock() instanceof SplitGraphTrack track)
+		if(SplitGraph.getEnabled() && state.getBlock() instanceof SplitGraphTrack track)
 			return original.call(track, worldIn, pos, state, linear, connectedTo);
 		return original.call(instance, worldIn, pos, state, linear, connectedTo);
 	}

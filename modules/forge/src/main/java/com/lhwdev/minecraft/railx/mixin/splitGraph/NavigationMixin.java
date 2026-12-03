@@ -10,6 +10,7 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.trains.entity.Navigation;
 import com.simibubi.create.content.trains.entity.Train;
+import com.simibubi.create.content.trains.entity.TravellingPoint;
 import com.simibubi.create.content.trains.graph.*;
 import com.simibubi.create.content.trains.station.GlobalStation;
 import it.unimi.dsi.fastutil.objects.ReferenceArraySet;
@@ -24,12 +25,10 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -42,6 +41,8 @@ class NavigationMixin implements SplittingNavigation {
 	
 	@Unique
 	private MergedTrackGraph railx$currentPathGraph;
+	@Unique
+	private long[] railx$savedPathGraphs;
 	
 	@Override
 	public @Nullable TrackGraph railx$currentPathGraph() {
@@ -80,7 +81,8 @@ class NavigationMixin implements SplittingNavigation {
 	
 	@Inject(method = "startNavigation", at = @At("RETURN"))
 	void updatePathGraph(DiscoveredPath pathTo, CallbackInfoReturnable<Double> cir) {
-		if(pathTo instanceof SlotObjects.SplitDiscoveredPath splitPath) {
+		if(cir.getReturnValueD() >= 0 && destination != null) railx$savedPathGraphs = null;
+		if(SplitGraph.getEnabled() && pathTo instanceof SlotObjects.SplitDiscoveredPath splitPath) {
 			railx$currentPathGraph = new MergedTrackGraphImpl(splitPath.getGraphs());
 		} else {
 			railx$currentPathGraph = null;
@@ -98,11 +100,11 @@ class NavigationMixin implements SplittingNavigation {
 			"graph:Lcom/simibubi/create/content/trains/graph/TrackGraph;", ordinal = 0, opcode = Opcodes.GETFIELD))
 	TrackGraph trackGraphForFindPathTo(TrackGraph original) {
 		var graph = original;
-		if(graph == null) return null;
-		if(TrackGraphForSplitUtils.getConnectedGraphs(graph).isEmpty())
-			return graph;
+		if(graph == null || !SplitGraph.getEnabled()) return graph;
 		
 		if(graph instanceof AllConnectedTrackGraphs merged) graph = merged.getBase(); // temporary
+		if(TrackGraphForSplitUtils.getConnectedGraphs(graph).isEmpty())
+			return graph;
 		return new PropagatingTrackGraph(Create.RAILWAYS, graph);
 	}
 	
@@ -121,6 +123,10 @@ class NavigationMixin implements SplittingNavigation {
 		@Local(index = 4) TrackGraph graph
 	) {
 		var previous = train.graph;
+		if(!SplitGraph.getEnabled() || graph == previous) {
+			original.call(instance, maxDistance, maxCost, forward, destinations, stationTest);
+			return;
+		}
 		train.graph = graph;
 		try {
 			original.call(instance, maxDistance, maxCost, forward, destinations, stationTest);
@@ -129,22 +135,18 @@ class NavigationMixin implements SplittingNavigation {
 		}
 	}
 	
-	@WrapOperation(method = "lambda$findPathTo$5", at = @At(value = "NEW", target = "(DDLjava/util/List;" +
+	@ModifyExpressionValue(method = "lambda$findPathTo$5", at = @At(value = "NEW", target = "(DDLjava/util/List;" +
 		"Lcom/simibubi/create/content/trains/station/GlobalStation;)" +
 		"Lcom/simibubi/create/content/trains/graph/DiscoveredPath;"))
 	private static DiscoveredPath createFoundPath(
-		double distance,
-		double cost,
-		List<Couple<TrackNode>> path,
-		GlobalStation destination,
-		Operation<DiscoveredPath> original,
+		DiscoveredPath original,
 		@Local(index = 1, argsOnly = true) TrackEdge initialEdge,
 		@Local(index = 2, argsOnly = true) TrackGraph graph,
 		@Local(index = 9, argsOnly = true) Map<TrackEdge, Pair<Boolean, Couple<TrackNode>>> reachedVia,
 		@Local(index = 10, argsOnly = true) Pair<Couple<TrackNode>, TrackEdge> currentEntry
 	) {
-		if(TrackGraphForSplitUtils.getConnectedGraphs(graph).isEmpty())
-			return original.call(distance, cost, path, destination);
+		if(!SplitGraph.getEnabled() || original.getClass() != DiscoveredPath.class) return original;
+		if(TrackGraphForSplitUtils.getConnectedGraphs(graph).isEmpty()) return original;
 		
 		var graphs = new ReferenceArraySet<TrackGraph>();
 		graphs.add(MergedTrackGraph.getBase(graph));
@@ -161,7 +163,7 @@ class NavigationMixin implements SplittingNavigation {
 			currentEdge = graph.getConnection(toReach);
 		}
 		
-		return new SlotObjects.SplitDiscoveredPath(distance, cost, path, destination, graphs);
+		return new SlotObjects.SplitDiscoveredPath(original, graphs);
 	}
 	
 	@ModifyExpressionValue(method = "search(DDZLjava/util/ArrayList;" +
@@ -170,7 +172,7 @@ class NavigationMixin implements SplittingNavigation {
 		ordinal = 0, opcode = Opcodes.GETFIELD))
 	TrackGraph trackGraphForSearch(TrackGraph original) {
 		var graph = original;
-		if(graph == null) return null;
+		if(graph == null || !SplitGraph.getEnabled()) return graph;
 		if(graph instanceof PropagatingTrackGraph)
 			return graph; // called from findPathTo; reusing graph to provide graphs to backTracking
 		if(graph instanceof AllConnectedTrackGraphs merged) graph = merged.getBase(); // temporary
@@ -195,37 +197,64 @@ class NavigationMixin implements SplittingNavigation {
 		return original && !TrackGraphConnectedIdUtils.isReachableTo(graph, otherTrain.graph);
 	}
 	
-	@Redirect(method = "search(DDZLjava/util/ArrayList;" +
+	@ModifyExpressionValue(method = "search(DDZLjava/util/ArrayList;" +
 		"Lcom/simibubi/create/content/trains/entity/Navigation$StationTest;)V", at = @At(value = "INVOKE", target =
 		"Lcom/simibubi/create/content/trains/entity/Train;getEndpointEdges()Lnet/createmod/catnip/data/Couple;"),
 		require = 0)
-	Couple<Couple<TrackNode>> getEndpointEdgesForTrainCost(Train instance) {
-		return Couple.create(
-			instance.carriages.getFirst().getLeadingPoint(),
-			instance.carriages.getLast().getTrailingPoint()
-		).map(tp -> {
-			var graph = TravelingPointSplitUtils.getDestinationGraph(tp);
-			if(graph == null) graph = instance.graph;
-			return new SlotObjects.TrainEndpointEdge(graph, tp);
-		});
+	Couple<Couple<TrackNode>> getEndpointEdgesForTrainCost(
+		Couple<Couple<TrackNode>> original,
+		@Local(index = 13) Train train,
+		@Local(index = 8) TrackGraph searchGraph
+	) {
+		if(!SplitGraph.getEnabled()) return original;
+		
+		var first = original.getFirst();
+		var second = original.getSecond();
+		var leading = train.carriages.getFirst().getLeadingPoint();
+		var trailing = train.carriages.getLast().getTrailingPoint();
+		
+		var firstWithGraph = railx$withEndpointGraph(first, leading, train.graph, searchGraph);
+		var secondWithGraph = railx$withEndpointGraph(second, trailing, train.graph, searchGraph);
+		return firstWithGraph == first && secondWithGraph == second
+			? original : Couple.create(firstWithGraph, secondWithGraph);
 	}
 	
-	@Redirect(method = "lambda$search$7", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/trains" +
-		"/graph/TrackGraph;getConnection(Lnet/createmod/catnip/data/Couple;)" +
+	@Unique
+	private static Couple<TrackNode> railx$withEndpointGraph(
+		Couple<TrackNode> nodes,
+		TravellingPoint point,
+		TrackGraph fallback,
+		TrackGraph searchGraph
+	) {
+		if(nodes instanceof SlotObjects.TrainEndpointEdge) return nodes;
+		if(nodes.getFirst() != point.node1 || nodes.getSecond() != point.node2) return nodes;
+		
+		var graph = TravelingPointSplitUtils.getDestinationGraph(point);
+		if(graph == null) graph = fallback;
+		return graph == null || graph == searchGraph ? nodes : new SlotObjects.TrainEndpointEdge(graph, nodes);
+	}
+	
+	@WrapOperation(method = "lambda$search$7", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content" +
+		"/trains/graph/TrackGraph;getConnection(Lnet/createmod/catnip/data/Couple;)" +
 		"Lcom/simibubi/create/content/trains/graph/TrackEdge;"), require = 0)
 	private static TrackEdge getConnectionForTrainCost(
 		TrackGraph instance,
 		Couple<TrackNode> nodes,
-		@Local(index = 3, argsOnly = true) Couple<TrackNode> endpointEdge,
-		@Local(index = 7) boolean flip
+		Operation<TrackEdge> original,
+		@Local(index = 3, argsOnly = true) Couple<TrackNode> endpointEdge
 	) {
-		var endpoint = (SlotObjects.TrainEndpointEdge) endpointEdge;
-		return flip ? endpoint.getEdge2() : endpoint.getEdge();
+		if(endpointEdge instanceof SlotObjects.TrainEndpointEdge endpoint)
+			return original.call(endpoint.getGraph(), nodes);
+		return original.call(instance, nodes);
 	}
 	
 	@Inject(method = "write", at = @At("RETURN"))
 	void onWrite(DimensionPalette dimensions, CallbackInfoReturnable<CompoundTag> cir) {
-		if(destination != null && railx$currentPathGraph != null) {
+		if(railx$savedPathGraphs != null && SplitGraph.keepSavedData()) {
+			cir.getReturnValue().putLongArray("railx:PathGraphs", railx$savedPathGraphs);
+			return;
+		}
+		if(destination != null && railx$currentPathGraph != null && SplitGraph.keepSavedData()) {
 			var graphs = railx$currentPathGraph.getGraphs();
 			var graphsIt = graphs.iterator();
 			var bytes = new long[graphs.size() * 2];
@@ -240,9 +269,15 @@ class NavigationMixin implements SplittingNavigation {
 	
 	@Inject(method = "read", at = @At("HEAD"))
 	void onRead(CompoundTag tag, TrackGraph graph, DimensionPalette dimensions, CallbackInfo ci) {
-		if(tag.contains("railx:PathGraphs") && graph != null) {
-			var trackNetworks = railx$getGraphForRead();
+		railx$savedPathGraphs = null;
+		if(tag.contains("railx:PathGraphs") && SplitGraph.keepSavedData()) {
 			var bytes = tag.getLongArray("railx:PathGraphs");
+			if(!SplitGraph.getEnabled() || !tag.contains("Destination")) {
+				railx$savedPathGraphs = bytes;
+				return;
+			}
+			if(graph == null) return;
+			var trackNetworks = railx$getGraphForRead();
 			var graphs = new ArrayList<TrackGraph>();
 			for(int i = 0; i < bytes.length; i += 2) {
 				var uuid = new UUID(bytes[i], bytes[i + 1]);
@@ -254,14 +289,23 @@ class NavigationMixin implements SplittingNavigation {
 	}
 	
 	@ModifyVariable(method = "read", at = @At("HEAD"), index = 2, argsOnly = true)
-	TrackGraph getGraphForRead(TrackGraph graph) {
+	TrackGraph getGraphForRead(TrackGraph graph, @Local(argsOnly = true) CompoundTag tag) {
+		if(!SplitGraph.getEnabled()) return tag.contains("railx:PathGraphs") ? null : graph;
 		if(graph == null) return null;
 		return new AllConnectedTrackGraphs(Create.RAILWAYS, graph);
+	}
+	
+	@Inject(method = "read", at = @At("RETURN"))
+	void interruptDisabledPath(CallbackInfo ci, @Local(argsOnly = true) CompoundTag tag) {
+		if(SplitGraph.getEnabled() || !tag.contains("railx:PathGraphs") || !tag.contains("Destination")) return;
+		train.runtime.transitInterrupted();
+		train.reservedSignalBlocks.clear();
 	}
 	
 	@ModifyVariable(method = "read", at = @At(value = "INVOKE", target = "Ljava/util/List;clear()V", shift =
 		At.Shift.AFTER), index = 2, argsOnly = true)
 	TrackGraph updatePathGraphForRead(TrackGraph graph) {
+		if(!SplitGraph.getEnabled()) return graph;
 		var trackNetworks = railx$getGraphForRead();
 		return new PropagatingTrackGraphForNavigationRead(trackNetworks, graph);
 	}

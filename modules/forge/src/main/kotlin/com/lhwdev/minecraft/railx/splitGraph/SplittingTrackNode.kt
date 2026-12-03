@@ -81,7 +81,7 @@ object SplittingTrackNodeSync {
 	
 	internal fun onTick() {
 		packet?.let {
-			PacketDistributor.sendToAllPlayers(it)
+			if(SplitGraph.enabled) PacketDistributor.sendToAllPlayers(it)
 			packet = null
 		}
 	}

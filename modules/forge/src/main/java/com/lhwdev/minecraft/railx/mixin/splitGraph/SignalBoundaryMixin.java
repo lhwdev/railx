@@ -1,7 +1,9 @@
 package com.lhwdev.minecraft.railx.mixin.splitGraph;
 
 import com.lhwdev.minecraft.railx.splitGraph.SlotObjects;
+import com.lhwdev.minecraft.railx.splitGraph.SplitGraph;
 import com.lhwdev.minecraft.railx.splitGraph.SplitSignalPropagator;
+import com.lhwdev.minecraft.railx.splitGraph.TrackGraphForSplitUtils;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -13,7 +15,6 @@ import net.createmod.catnip.data.Couple;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.util.Map;
 import java.util.UUID;
@@ -23,11 +24,22 @@ import java.util.UUID;
 public class SignalBoundaryMixin {
 	@Shadow private Couple<Map<UUID, Boolean>> chainedSignals;
 	
-	@Redirect(method = "resolveSignalChain", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content" +
+	@WrapOperation(method = "resolveSignalChain", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content" +
 		"/trains/signal/SignalPropagator;collectChainedSignals(Lcom/simibubi/create/content/trains/graph/TrackGraph;" +
 		"Lcom/simibubi/create/content/trains/signal/SignalBoundary;Z)Ljava/util/Map;"))
-	Map<UUID, Boolean> collectChainedSignals(TrackGraph graph, SignalBoundary signal, boolean front) {
-		return SplitSignalPropagator.INSTANCE.collectChainedSignals(graph, signal, front);
+	Map<UUID, Boolean> collectChainedSignals(
+		TrackGraph graph,
+		SignalBoundary signal,
+		boolean front,
+		Operation<Map<UUID, Boolean>> original
+	) {
+		if(!SplitGraph.getEnabled() || TrackGraphForSplitUtils.getConnectedGraphs(graph).isEmpty())
+			return original.call(graph, signal, front);
+		
+		var signals = SplitSignalPropagator.INSTANCE
+			.collectChainedSignals(graph, (SignalBoundary) (Object) this, front);
+		signals.putAll(original.call(graph, signal, front));
+		return signals;
 	}
 	
 	@WrapOperation(method = "resolveSignalChain", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content" +

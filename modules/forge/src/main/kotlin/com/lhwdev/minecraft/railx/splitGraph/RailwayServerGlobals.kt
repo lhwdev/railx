@@ -8,6 +8,7 @@ import java.util.*
 
 object RailwayServerGlobals {
 	var savedData: RailwaySavedData? = null
+	var removedSplitData: Boolean = false
 	
 	
 	val trackNetworks: Map<UUID, TrackGraph>

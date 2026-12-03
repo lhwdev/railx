@@ -1,6 +1,7 @@
 package com.lhwdev.minecraft.railx.mixin.splitGraph;
 
 import com.lhwdev.minecraft.railx.splitGraph.AllConnectedTrackGraphs;
+import com.lhwdev.minecraft.railx.splitGraph.SplitGraph;
 import com.lhwdev.minecraft.railx.splitGraph.TrackGraphForSplitUtils;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -22,7 +23,7 @@ public class ScheduleRuntimeMixin {
 	DiscoveredPath startCurrentInstruction(Level level, Operation<DiscoveredPath> original) {
 		var previous = train.graph;
 		
-		if(TrackGraphForSplitUtils.getConnectedGraphs(previous).isEmpty())
+		if(!SplitGraph.getEnabled() || previous == null || TrackGraphForSplitUtils.getConnectedGraphs(previous).isEmpty())
 			return original.call(level);
 		
 		train.graph = new AllConnectedTrackGraphs(Create.RAILWAYS, previous);

@@ -2,7 +2,7 @@ package com.lhwdev.minecraft.railx.mixin.splitGraph;
 
 import com.google.common.collect.Iterables;
 import com.lhwdev.minecraft.railx.splitGraph.*;
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.simibubi.create.CreateClient;
@@ -15,7 +15,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -51,9 +50,6 @@ public abstract class CarriageContraptionEntityMixin extends OrientedContraption
 	
 	@Shadow
 	protected abstract void updateTrackGraph();
-	
-	@Shadow @Final private static EntityDataAccessor<Optional<UUID>> TRACK_GRAPH;
-	
 	
 	@Unique
 	private int railx$pendingGraphUpdateAt;
@@ -92,18 +88,20 @@ public abstract class CarriageContraptionEntityMixin extends OrientedContraption
 		Carriage carriage,
 		Operation<Void> original
 	) {
-		((CarriageSyncDataForSplit) instance).railx$setConnectedGraph(railx$getConnectedGraph());
+		if(SplitGraph.getEnabled())
+			((CarriageSyncDataForSplit) instance).railx$setConnectedGraph(railx$getConnectedGraph());
 		original.call(instance, entity, carriage);
 	}
 	
 	@Inject(method = "onSyncedDataUpdated", at = @At("TAIL"))
 	void onSyncedDataUpdated(EntityDataAccessor<?> key, CallbackInfo ci) {
-		if(MERGED_TRACK_GRAPH.equals(key))
+		if(SplitGraph.getEnabled() && MERGED_TRACK_GRAPH.equals(key))
 			updateTrackGraph();
 	}
 	
 	@Inject(method = "tickContraption", at = @At(value = "RETURN", ordinal = 3))
 	void tickContraptionServer(CallbackInfo ci) {
+		if(!SplitGraph.getEnabled()) return;
 		// no-op: if(carriage == null) return; // after if(carriage == null) ... return
 		// no-op: if(level().isClientSide) return; // return(ordinal=3) is inside if(!level.isClientSide))
 		SplitGraphTrainSync.MergedInfo info = null;
@@ -115,36 +113,37 @@ public abstract class CarriageContraptionEntityMixin extends OrientedContraption
 	
 	@Inject(method = "tickContraption", at = @At(value = "RETURN", ordinal = 5))
 	void tickContraptionClient(CallbackInfo ci) {
-		if(railx$pendingGraphUpdateAt <= tickCount) {
+		if(SplitGraph.getEnabled() && railx$pendingGraphUpdateAt <= tickCount) {
 			updateTrackGraph();
 			railx$pendingGraphUpdateAt = Integer.MAX_VALUE;
 		}
 	}
 	
-	@WrapMethod(method = "updateTrackGraph")
-	void updateTrackGraph(Operation<Void> original) {
-		if(carriage == null) return;
-		var info = entityData.get(MERGED_TRACK_GRAPH).orElse(null);
-		var current = carriage.train.graph;
-		if(current == null || info == null || entityData.get(TRACK_GRAPH).isEmpty()) {
-			original.call();
-			return;
-		}
+	@ModifyExpressionValue(method = "updateTrackGraph", at = @At(value = "INVOKE",
+		target = "Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;"))
+	Object getGraphForUpdate(Object original) {
+		if(!SplitGraph.getEnabled() || !(original instanceof TrackGraph base)) return original;
+		if(base instanceof MergedTrackGraph) return original;
 		
-		var manager = CreateClient.RAILWAYS;
+		var info = entityData.get(MERGED_TRACK_GRAPH).orElse(null);
+		if(info == null || info.getGraphs().isEmpty()) return original;
+		if(!base.id.equals(info.getGraphs().getFirst())) return original;
+		
+		var manager = CreateClient.RAILWAYS.sided(level());
 		var graphs = new ArrayList<TrackGraph>();
+		graphs.add(base);
 		for(var graphId : info.getGraphs()) {
+			if(graphId.equals(base.id)) continue;
 			var graph = manager.trackNetworks.get(graphId);
 			if(graph == null) continue;
 			graphs.add(graph);
 		}
-		if(!graphs.isEmpty())
-			carriage.train.graph = new MergedTrackGraphImpl(graphs);
-		carriage.train.derailed = false;
+		return new MergedTrackGraphImpl(graphs);
 	}
 	
 	@Inject(method = "setCarriage", at = @At("RETURN"))
 	void setCarriage(Carriage carriage, CallbackInfo ci) {
+		if(!SplitGraph.getEnabled()) return;
 		var graph = carriage.train.graph;
 		if(graph instanceof MergedTrackGraph merged) {
 			var info = new SplitGraphTrainSync.MergedInfo(merged.getGraphs().stream().map(g -> g.id).toList());

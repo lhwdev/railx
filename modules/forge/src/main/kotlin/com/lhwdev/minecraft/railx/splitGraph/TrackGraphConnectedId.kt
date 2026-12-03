@@ -52,6 +52,7 @@ val TrackGraph.rootGraph: TrackGraph
 	}
 
 infix fun TrackGraph?.isReachableTo(other: TrackGraph?): Boolean {
+	if(!SplitGraph.enabled) return false
 	if(this == null) return false
 	if(other == null) return false
 	if(this == other) return true
@@ -76,7 +77,7 @@ object TrackGraphConnectedId {
 	
 	internal fun onTick() {
 		packet?.let {
-			PacketDistributor.sendToAllPlayers(it)
+			if(SplitGraph.enabled) PacketDistributor.sendToAllPlayers(it)
 			packet = null
 		}
 	}
@@ -84,7 +85,7 @@ object TrackGraphConnectedId {
 	fun packetFor(connectedId: UUID?): TrackGraphConnectedIdPacket {
 		packet?.let { packet ->
 			if(packet.id == connectedId) return packet
-			PacketDistributor.sendToAllPlayers(packet)
+			if(SplitGraph.enabled) PacketDistributor.sendToAllPlayers(packet)
 		}
 		val packet = TrackGraphConnectedIdPacket(graphs = mutableListOf(), connectedId)
 		this.packet = packet

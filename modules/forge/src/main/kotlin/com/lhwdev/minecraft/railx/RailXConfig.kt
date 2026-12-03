@@ -87,6 +87,27 @@ object RailXConfig {
 		
 		val buildTrak = BuildTrak()
 		
+		val splitGraph = SplitGraph()
+		
+		
+		inner class SplitGraph {
+			val enabled: BooleanValue = builder
+				.comment(
+					"Enable splitGraph feature. By using Split Graph Block, you may connect between two " +
+						"separate graph."
+				)
+				.worldRestart()
+				.define("split_graph.enabled", false)
+			
+			val removePrevious: BooleanValue = builder
+				.comment(
+					"Removes previously saved data of splitGraph feature. It is recommended to remove all Split " +
+						"Graph Blocks first."
+				)
+				.worldRestart()
+				.define("split_graph.remove_previous", false)
+		}
+		
 		
 		inner class Common {
 			val carriageTilt: BooleanValue = builder

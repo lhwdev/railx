@@ -1,5 +1,6 @@
 package com.lhwdev.minecraft.railx.mixin.splitGraph;
 
+import com.lhwdev.minecraft.railx.splitGraph.SplitGraph;
 import com.lhwdev.minecraft.railx.splitGraph.SplitTrackPropagator;
 import com.lhwdev.minecraft.railx.splitGraph.block.SplitGraphTrack;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -20,13 +21,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.Set;
+import java.util.TreeSet;
 
 
-@SuppressWarnings("DataFlowIssue")
 @Mixin(TrackPropagator.class)
 abstract class TrackPropagatorMixin {
 	@WrapOperation(method = "onRailRemoved", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content" +
@@ -42,7 +44,7 @@ abstract class TrackPropagatorMixin {
 		TrackNodeLocation connectedTo,
 		Operation<Collection<TrackNodeLocation.DiscoveredLocation>> original
 	) {
-		if(track instanceof SplitGraphTrack splitTrack) {
+		if(SplitGraph.getEnabled() && track instanceof SplitGraphTrack splitTrack) {
 			return splitTrack.getConnectedForCleanup(worldIn, pos, state);
 		}
 		return original.call(track, worldIn, pos, state, linear, connectedTo);
@@ -59,8 +61,8 @@ abstract class TrackPropagatorMixin {
 		Operation<TrackGraph> original,
 		@Local(ordinal = 1) Set<TrackGraph> toUpdate
 	) {
-		if(state.getBlock() instanceof SplitGraphTrack) {
-			var result = SplitTrackPropagator.INSTANCE.onRailAdded(reader, pos, state);
+		var result = SplitTrackPropagator.INSTANCE.onRailAdded(reader, pos, state);
+		if(result != null) {
 			toUpdate.add(result.getFirst());
 			toUpdate.add(result.getSecond());
 			return null;
@@ -76,8 +78,7 @@ abstract class TrackPropagatorMixin {
 		BlockState state,
 		CallbackInfoReturnable<TrackGraph> cir
 	) {
-		if(state.getBlock() instanceof SplitGraphTrack) {
-			SplitTrackPropagator.INSTANCE.onRailAdded(reader, pos, state);
+		if(SplitTrackPropagator.INSTANCE.onRailAdded(reader, pos, state) != null) {
 			cir.setReturnValue(null);
 		}
 	}
@@ -87,29 +88,30 @@ abstract class TrackPropagatorMixin {
 		CallbackInfoReturnable<TrackGraph> cir,
 		@Local(ordinal = 1) LocalRef<Set<TrackGraph>> connectedGraphs
 	) {
-		var result = new TreeSet<TrackGraph>(Comparator.comparingInt(a -> -a.getNodes().size()));
+		if(!SplitGraph.getEnabled()) return;
+		var result = new TreeSet<>(Comparator.comparingInt((TrackGraph graph) -> -graph.getNodes().size())
+			.thenComparing(graph -> graph.id));
 		result.addAll(connectedGraphs.get());
 		connectedGraphs.set(result);
 	}
 	
-	@Redirect(method = "onRailAdded", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/trains/track" +
-		"/ITrackBlock;walkConnectedTracks(Lnet/minecraft/world/level/BlockGetter;" +
+	@WrapOperation(method = "onRailAdded", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/trains" +
+		"/track/ITrackBlock;walkConnectedTracks(Lnet/minecraft/world/level/BlockGetter;" +
 		"Lcom/simibubi/create/content/trains/graph/TrackNodeLocation;Z)Ljava/util/Collection;"))
 	private static Collection<TrackNodeLocation.DiscoveredLocation> walkConnectedTracksForRemove(
 		BlockGetter worldIn,
 		TrackNodeLocation location,
 		boolean linear,
+		Operation<Collection<TrackNodeLocation.DiscoveredLocation>> original,
 		@Share("invalidSplits") LocalRef<LongArraySet> invalidSplits
 	) {
-		BlockGetter world = location != null && worldIn instanceof ServerLevel sl ? sl.getServer()
+		var result = original.call(worldIn, location, linear);
+		if(!SplitGraph.getEnabled() || location == null) return result;
+		BlockGetter world = worldIn instanceof ServerLevel sl ? sl.getServer()
 			.getLevel(location.dimension) : worldIn;
-		var list = new ArrayList<TrackNodeLocation.DiscoveredLocation>();
+		if(world == null) return result;
 		for(BlockPos pos : location.allAdjacent()) {
-			var state = world.getBlockState(pos);
-			var block = state.getBlock();
-			if(!(block instanceof ITrackBlock track)) continue;
-			
-			if(block instanceof SplitGraphTrack) {
+			if(world.getBlockState(pos).getBlock() instanceof SplitGraphTrack) {
 				var invalidSet = invalidSplits.get();
 				if(invalidSet == null) {
 					invalidSet = new LongArraySet();
@@ -117,9 +119,8 @@ abstract class TrackPropagatorMixin {
 				}
 				invalidSet.add(pos.asLong());
 			}
-			list.addAll(track.getConnected(world, pos, state, linear, location));
 		}
-		return list;
+		return result;
 	}
 	
 	@Inject(method = "onRailAdded", at = @At("TAIL"))

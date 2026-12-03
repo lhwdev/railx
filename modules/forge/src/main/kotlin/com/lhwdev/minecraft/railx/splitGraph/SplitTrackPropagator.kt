@@ -19,12 +19,14 @@ import net.neoforged.neoforge.common.NeoForge
 
 object SplitTrackPropagator {
 	fun onRailAdded(reader: LevelAccessor, pos: BlockPos, state: BlockState): Pair<TrackGraph, TrackGraph>? {
+		if(!SplitGraph.enabled) return null
 		val track = state.block as? SplitGraphTrack ?: return null
 		val impl = SplitTrackPropagatorImpl(reader, pos, state, track)
 		return impl.onRailAdded()
 	}
 	
 	fun ensureSplitTrackNode(reader: LevelAccessor, pos: BlockPos, state: BlockState) {
+		if(!SplitGraph.enabled) return
 		val track = state.block as? SplitGraphTrack ?: return
 		val point = track.getPoint(reader, pos, state)
 		val from = point.fromDiscovered

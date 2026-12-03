@@ -16,17 +16,6 @@ import it.unimi.dsi.fastutil.objects.ReferenceArraySet
 import net.minecraft.world.level.Level
 
 
-@Suppress("FunctionName")
-interface TrainForSplit {
-	fun `railx$replaceGraphPreserving`(from: TrackGraph?, to: TrackGraph?)
-}
-
-
-fun Train.replaceGraphPreserving(from: TrackGraph?, to: TrackGraph?) {
-	(this as TrainForSplit).`railx$replaceGraphPreserving`(from, to)
-}
-
-
 object TrainSplitUtils {
 	class MigrationResult(val graphs: Int2ObjectMap<TrackGraph>)
 	

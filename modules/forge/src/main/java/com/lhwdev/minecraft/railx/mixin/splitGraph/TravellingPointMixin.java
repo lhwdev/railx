@@ -1,5 +1,6 @@
 package com.lhwdev.minecraft.railx.mixin.splitGraph;
 
+import com.lhwdev.minecraft.railx.splitGraph.SplitGraph;
 import com.lhwdev.minecraft.railx.splitGraph.TravellingPointForSplit;
 import com.lhwdev.minecraft.railx.splitGraph.TravellingPointForSplitHelper;
 import com.simibubi.create.content.trains.entity.TravellingPoint;
@@ -77,7 +78,7 @@ public class TravellingPointMixin implements TravellingPointForSplit {
 		TravellingPoint.IPortalListener portalListener,
 		CallbackInfoReturnable<Double> cir
 	) {
-		if(!blocked) return;
+		if(!blocked || !SplitGraph.getEnabled()) return;
 		double moved = cir.getReturnValueD();
 		var result = TravellingPointForSplitHelper.INSTANCE.tryTravelThroughSplit(
 			(TravellingPoint) (Object) this,

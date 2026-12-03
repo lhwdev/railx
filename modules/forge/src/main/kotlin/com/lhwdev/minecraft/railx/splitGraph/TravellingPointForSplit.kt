@@ -34,6 +34,7 @@ interface TravellingPointForSplit {
 
 var TravellingPoint.destinationGraph: TrackGraph?
 	get() = (this as TravellingPointForSplit).`railx$destinationGraph`
+		.takeIf { SplitGraph.enabled }
 	set(value) {
 		(this as TravellingPointForSplit).`railx$destinationGraph` = value
 	}
@@ -107,6 +108,13 @@ open class MovingTravellingPoint(
 	}
 	
 	
+	open var destinationGraph: TrackGraph?
+		get() = `railx$destinationGraph`
+		set(value) {
+			`railx$destinationGraph` = value
+		}
+	
+	
 	override fun `railx$prepareTravel`(graph: TrackGraph): TrackGraph =
 		destinationGraph ?: graph
 	
@@ -128,15 +136,29 @@ open class MovingTravellingPoint(
 	
 	companion object {
 		@JvmStatic
-		fun read(tag: CompoundTag, graph: TrackGraph?, dimensions: DimensionPalette): MovingTravellingPoint {
-			if(graph == null) return MovingTravellingPoint()
-			
-			val destination = if("railx:DestinationGraph" in tag) {
-				RailwayServerGlobals.trackNetworks[tag.getUUID("railx:DestinationGraph")]
+		fun read(tag: CompoundTag, graph: TrackGraph?, dimensions: DimensionPalette): MovingTravellingPoint =
+			read(tag, graph, dimensions, TravellingPoint::read)
+		
+		@JvmStatic
+		fun read(
+			tag: CompoundTag,
+			graph: TrackGraph?,
+			dimensions: DimensionPalette,
+			readPoint: (CompoundTag, TrackGraph?, DimensionPalette) -> TravellingPoint,
+		): MovingTravellingPoint {
+			val destination = if(tag.contains("railx:DestinationGraph")) {
+				val destinationId = tag.getUUID("railx:DestinationGraph")
+				RailwayServerGlobals.trackNetworks[destinationId]
 			} else null
 			
-			return MovingTravellingPoint(TravellingPoint.read(tag, destination ?: graph, dimensions))
-				.also { it.destinationGraph = destination }
+			val pointGraph = if(graph == null) null else destination ?: graph
+			val point = readPoint(tag, pointGraph, dimensions)
+			val result = MovingTravellingPoint(point)
+			
+			if(SplitGraph.keepSavedData() && destination != null) {
+				result.destinationGraph = destination
+			}
+			return result
 		}
 	}
 	

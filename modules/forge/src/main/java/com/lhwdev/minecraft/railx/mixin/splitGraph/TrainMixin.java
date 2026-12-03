@@ -6,13 +6,16 @@ import com.llamalad7.mixinextras.expression.Expression;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.simibubi.create.content.trains.entity.*;
+import com.simibubi.create.content.trains.graph.TrackEdge;
 import com.simibubi.create.content.trains.graph.TrackGraph;
+import com.simibubi.create.content.trains.graph.TrackNode;
 import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.simibubi.create.content.trains.station.GlobalStation;
 import it.unimi.dsi.fastutil.objects.ReferenceArraySet;
 import kotlin.collections.CollectionsKt;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
+import org.apache.commons.lang3.mutable.MutableBoolean;
 import org.jetbrains.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,12 +28,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 
 @SuppressWarnings("DataFlowIssue")
 @Mixin(Train.class)
-public abstract class TrainMixin implements TrainForSplit {
+public abstract class TrainMixin {
 	
 	@Shadow public UUID id;
 	@Shadow public Component name;
@@ -53,32 +57,54 @@ public abstract class TrainMixin implements TrainForSplit {
 	@Unique
 	private TrackGraph railx$graph;
 	
-	@Override
-	public void railx$replaceGraphPreserving(@Nullable TrackGraph from, @Nullable TrackGraph to) {
-		if(graph == from) {
-			graph = to;
-			railx$graph = to;
-			return;
-		}
-		if(!(graph instanceof MergedTrackGraph merged)) return;
-		if(merged.getGraphs().contains(from)) {
-			var graphs = new ArrayList<>(merged.getGraphs());
-			for(var i = 0; i < graphs.size(); i++) {
-				if(graphs.get(i) == (Object) this) graphs.set(i, graph);
-			}
-			graph = new MutableMergedTrackGraph(graphs);
-			railx$graph = graph;
-		}
-	}
 	
 	@Inject(method = "read", at = @At("RETURN"))
 	private static void afterRead(CallbackInfoReturnable<Train> cir) {
 		var train = cir.getReturnValue();
-		((TrainMixin) (Object) train).railx$graph = train.graph;
+		var self = (TrainMixin) (Object) train;
+		self.railx$validateLoadedPoints(train);
+		self.railx$graph = train.graph;
+	}
+	
+	@Unique
+	private void railx$validateLoadedPoints(Train train) {
+		var graph = train.graph;
+		if(graph == null) return;
+		boolean splitEnabled = SplitGraph.getEnabled();
+		
+		var invalidPoint = new MutableBoolean();
+		train.forEachTravellingPoint(point -> {
+			if(point.edge == null || point.node1 == null || point.node2 == null) {
+				invalidPoint.setTrue();
+			} else if(!splitEnabled) {
+				Map<TrackNode, TrackEdge> connections = graph.getConnectionsFrom(point.node1);
+				if(connections == null || connections.get(point.node2) != point.edge) {
+					invalidPoint.setTrue();
+				}
+			}
+		});
+		
+		if(invalidPoint.isTrue()) {
+			train.navigation.cancelNavigation();
+			migratingPoints.clear();
+			train.graph = null;
+			train.derailed = true;
+			train.forEachTravellingPoint(point -> {
+				point.node1 = null;
+				point.node2 = null;
+				point.edge = null;
+			});
+		} else if(splitEnabled) {
+			var found = new ReferenceArraySet<TrackGraph>();
+			found.add(MergedTrackGraph.getBase(graph));
+			railx$addAllTrackGraphs(found);
+			railx$updateGraphFromPoints(graph, found);
+		}
 	}
 	
 	@Inject(method = "tick", at = @At("RETURN"))
 	void onTick(Level level, CallbackInfo ci) {
+		if(!SplitGraph.getEnabled()) return;
 		var previous = this.graph;
 		if(previous == null || previous != railx$graph) {
 			// TODO: some guessing needed?
@@ -88,6 +114,13 @@ public abstract class TrainMixin implements TrainForSplit {
 		}
 		
 		var found = new ReferenceArraySet<@Nullable TrackGraph>();
+		railx$addAllTrackGraphs(found);
+		railx$updateGraphFromPoints(previous, found);
+		railx$graph = graph;
+	}
+	
+	@Unique
+	private void railx$addAllTrackGraphs(ReferenceArraySet<@Nullable TrackGraph> found) {
 		for(var carriage : carriages) {
 			found.add(TravelingPointSplitUtils.getDestinationGraph(carriage.bogeys.getFirst().leading()));
 			found.add(TravelingPointSplitUtils.getDestinationGraph(carriage.bogeys.getFirst().trailing()));
@@ -95,7 +128,10 @@ public abstract class TrainMixin implements TrainForSplit {
 			found.add(TravelingPointSplitUtils.getDestinationGraph(carriage.bogeys.getSecond().leading()));
 			found.add(TravelingPointSplitUtils.getDestinationGraph(carriage.bogeys.getSecond().trailing()));
 		}
-		
+	}
+	
+	@Unique
+	private void railx$updateGraphFromPoints(TrackGraph previous, ReferenceArraySet<@Nullable TrackGraph> found) {
 		if(previous instanceof MergedTrackGraph mergedBase) {
 			MutableMergedTrackGraph merged;
 			if(mergedBase instanceof MutableMergedTrackGraph m) merged = m;
@@ -105,7 +141,6 @@ public abstract class TrainMixin implements TrainForSplit {
 				var single = found.iterator().next();
 				if(single == null) single = merged.getBase(); // undefined behavior
 				this.graph = single;
-				this.railx$graph = single;
 				railx$setAllPointDestinations(null);
 				return;
 			}
@@ -133,14 +168,13 @@ public abstract class TrainMixin implements TrainForSplit {
 					if(foundGraph == base) base = null;
 				}
 			}
-			if(graphs.size() == 1) this.graph = graphs.getFirst();
+			var first = graphs.getFirst();
+			if(graphs.size() == 1) this.graph = first;
+			else this.graph = merged.id.equals(first.id) ? merged : new MutableMergedTrackGraph(graphs);
 		} else {
 			if(found.size() == 1) {
 				var single = found.iterator().next();
-				if(single != null) {
-					this.graph = single;
-					this.railx$graph = single;
-				}
+				if(single != null) this.graph = single;
 				return;
 			}
 			
@@ -157,12 +191,10 @@ public abstract class TrainMixin implements TrainForSplit {
 			}
 			if(graphs.size() == 1) {
 				railx$setAllPointDestinations(null);
-				this.graph = graphs.getFirst(); // must be previous...
-				this.railx$graph = this.graph;
+				return;
 			}
 			if(hasNull) railx$replaceAllPointDestinations(null, previous);
 			this.graph = new MutableMergedTrackGraph(graphs);
-			this.railx$graph = this.graph;
 		}
 	}
 	
@@ -213,6 +245,7 @@ public abstract class TrainMixin implements TrainForSplit {
 		"Lcom/simibubi/create/content/trains/graph/TrackEdge;DZ)" +
 		"Lcom/simibubi/create/content/trains/entity/TravellingPoint;"))
 	TravellingPoint createTravelingPointForCollectInitiallyOccupiedSignalBlocks(TravellingPoint original) {
+		if(!SplitGraph.getEnabled()) return original;
 		return new MovingTravellingPoint(original);
 	}
 	
@@ -223,18 +256,20 @@ public abstract class TrainMixin implements TrainForSplit {
 	@Expression("train.graph != this.graph")
 	@ModifyExpressionValue(method = "findCollidingTrain", at = @At(value = "MIXINEXTRAS:EXPRESSION"), require = 0)
 	boolean isCollidingTrainNotReachableTo(boolean original, @Local(index = 9) Train train) {
-		return !TrackGraphConnectedIdUtils.isReachableTo(train.graph, graph);
+		return original && !TrackGraphConnectedIdUtils.isReachableTo(train.graph, graph);
 	}
 	
-	@Inject(method = "lambda$detachFromTracks$22", at = @At("HEAD"), cancellable = true)
-	void createTrainMigration(TravellingPoint tp, CallbackInfo ci) {
-		if(!(graph instanceof MergedTrackGraph merged)) return;
-		var migration = new TrainMigration(tp);
+	@ModifyExpressionValue(method = "lambda$detachFromTracks$22", at = @At(value = "NEW", target = "(Lcom/simibubi" +
+		"/create/content/trains/entity/TravellingPoint;)Lcom/simibubi/create/content/trains/entity/TrainMigration;"))
+	TrainMigration createTrainMigration(
+		TrainMigration original,
+		@Local(argsOnly = true, index = 1) TravellingPoint tp
+	) {
+		if(!SplitGraph.getEnabled() || !(graph instanceof MergedTrackGraph merged)) return original;
 		var pointGraph = TravelingPointSplitUtils.getDestinationGraph(tp);
-		((TrainMigrationForSplit) migration)
+		((TrainMigrationForSplit) original)
 			.railx$setGraphIndex(pointGraph == null ? 0 : CollectionsKt.indexOf(merged.getGraphs(), pointGraph));
-		migratingPoints.add(migration);
-		ci.cancel();
+		return original;
 	}
 	
 	/**
@@ -243,10 +278,7 @@ public abstract class TrainMixin implements TrainForSplit {
 	 */
 	@Inject(method = "reattachToTracks", at = @At("HEAD"), cancellable = true)
 	public void onReattachToTracks(Level level, CallbackInfo ci) {
-		if(migrationCooldown > 0) {
-			migrationCooldown--;
-			return;
-		}
+		if(!SplitGraph.getEnabled() || migrationCooldown > 0 || migratingPoints.isEmpty()) return;
 		
 		var result = TrainSplitUtils.INSTANCE.reattachToTracks((Train) (Object) this, level, migratingPoints);
 		if(result == null) return;

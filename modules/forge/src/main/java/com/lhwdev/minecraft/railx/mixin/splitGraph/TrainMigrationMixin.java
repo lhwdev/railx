@@ -1,5 +1,6 @@
 package com.lhwdev.minecraft.railx.mixin.splitGraph;
 
+import com.lhwdev.minecraft.railx.splitGraph.SplitGraph;
 import com.lhwdev.minecraft.railx.splitGraph.TrainMigrationForSplit;
 import com.simibubi.create.content.trains.entity.TrainMigration;
 import com.simibubi.create.content.trains.graph.*;
@@ -54,7 +55,7 @@ public class TrainMigrationMixin implements TrainMigrationForSplit {
 	
 	@Inject(method = "write", at = @At("RETURN"))
 	void onWrite(CallbackInfoReturnable<CompoundTag> cir) {
-		if(railx$graphIndex != 0)
+		if(railx$graphIndex != 0 && SplitGraph.keepSavedData())
 			cir.getReturnValue().putInt("railx:GraphIndex", railx$graphIndex);
 	}
 	
@@ -64,7 +65,7 @@ public class TrainMigrationMixin implements TrainMigrationForSplit {
 		DimensionPalette dimensions,
 		CallbackInfoReturnable<TrainMigration> cir
 	) {
-		if(tag.contains("railx:GraphIndex"))
+		if(tag.contains("railx:GraphIndex") && SplitGraph.keepSavedData())
 			((TrainMigrationMixin) (Object) cir.getReturnValue()).railx$graphIndex = tag.getInt("railx:GraphIndex");
 	}
 }

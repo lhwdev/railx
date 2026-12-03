@@ -3,6 +3,7 @@ package com.lhwdev.minecraft.railx.splitGraph.flexiBlock
 import com.lhwdev.minecraft.railx.common.addIfConnected
 import com.lhwdev.minecraft.railx.flexiTrack.FlexiTrackBlock
 import com.lhwdev.minecraft.railx.flexiTrack.FlexiTrackBlockEntity
+import com.lhwdev.minecraft.railx.splitGraph.SplitGraph
 import com.lhwdev.minecraft.railx.splitGraph.block.SplitGraphPoint
 import com.lhwdev.minecraft.railx.splitGraph.block.SplitGraphPointBase
 import com.lhwdev.minecraft.railx.splitGraph.block.SplitGraphTrack
@@ -33,6 +34,7 @@ class FlexiSplitGraphTrackBlock(properties: Properties, material: TrackMaterial)
 		linear: Boolean,
 		connectedTo: TrackNodeLocation?,
 	): Collection<DiscoveredLocation> {
+		if(!SplitGraph.enabled) return super<FlexiTrackBlock>.getConnected(worldIn, pos, state, linear, connectedTo)
 		if(linear) return emptyList()
 		
 		val world = if(connectedTo != null && worldIn is ServerLevel) {

@@ -155,6 +155,7 @@ public abstract class TrackGraphMixin implements TrackGraphForSplit {
 	
 	@Inject(method = "transferAll", at = @At("RETURN"))
 	void onTransferAll(TrackGraph graph, CallbackInfo ci) {
+		if(!SplitGraph.getEnabled()) return;
 		for(Train train : Create.RAILWAYS.trains.values()) {
 			if(!(train.graph instanceof MergedTrackGraph merged)) continue;
 			if(merged.getGraphs().contains((TrackGraph) (Object) this)) {
@@ -236,7 +237,7 @@ public abstract class TrackGraphMixin implements TrackGraphForSplit {
 	
 	@Inject(method = "write", at = @At("RETURN"))
 	void onWrite(CallbackInfoReturnable<CompoundTag> cir) {
-		if(railx$connectedId != null)
+		if(railx$connectedId != null && SplitGraph.keepSavedData())
 			cir.getReturnValue().putUUID("railx:ConnectedId", railx$connectedId);
 	}
 	
@@ -247,7 +248,7 @@ public abstract class TrackGraphMixin implements TrackGraphForSplit {
 		@Local ListTag nodesList,
 		@Local TrackNode node
 	) {
-		if(!(node instanceof SplittingTrackNode splitting)) return;
+		if(!(node instanceof SplittingTrackNode splitting) || !SplitGraph.keepSavedData()) return;
 		CompoundTag nodeTag = (CompoundTag) nodesList.getLast();
 		nodeTag.put("railx:Splitting", splitting.writeSplit());
 	}
@@ -260,7 +261,7 @@ public abstract class TrackGraphMixin implements TrackGraphForSplit {
 		DimensionPalette dimensions,
 		CallbackInfoReturnable<TrackGraph> cir
 	) {
-		if(tag.contains("railx:ConnectedId")) {
+		if(tag.contains("railx:ConnectedId") && SplitGraph.keepSavedData()) {
 			((TrackGraphMixin) (Object) cir.getReturnValue()).railx$connectedId =
 				tag.getUUID("railx:ConnectedId");
 		}
@@ -275,11 +276,8 @@ public abstract class TrackGraphMixin implements TrackGraphForSplit {
 		Operation<Void> original,
 		@Local(ordinal = 1) CompoundTag nodeTag
 	) {
-		if(nodeTag.contains("railx:Splitting")) {
+		if(nodeTag.contains("railx:Splitting") && SplitGraph.keepSavedData()) {
 			var splittingTag = nodeTag.getCompound("railx:Splitting");
-			((TrackGraphMixin) (Object) instance).railx$loadSplittingNode(splittingTag, location, netId, normal);
-		} else if(nodeTag.contains("Splitting")) { // TODO: temporary compatibility with my old maps; to remove
-			var splittingTag = nodeTag.getCompound("Splitting");
 			((TrackGraphMixin) (Object) instance).railx$loadSplittingNode(splittingTag, location, netId, normal);
 		} else {
 			original.call(instance, location, netId, normal);

@@ -4,17 +4,12 @@ package com.lhwdev.minecraft.railx.api.splitGraph
 
 import com.lhwdev.minecraft.railx.api.apiOrNull
 import com.lhwdev.minecraft.railx.api.isApiLoaded
-import com.lhwdev.minecraft.railx.splitGraph.MergedTrackGraph
-import com.lhwdev.minecraft.railx.splitGraph.MergedTrackGraphImpl
-import com.lhwdev.minecraft.railx.splitGraph.MovingTravellingPoint
-import com.lhwdev.minecraft.railx.splitGraph.TrackGraphConnectedId
+import com.lhwdev.minecraft.railx.splitGraph.*
 import com.lhwdev.minecraft.railx.splitGraph.allConnectedGraphsIncludingSelf
 import com.lhwdev.minecraft.railx.splitGraph.connectedGraphs
 import com.lhwdev.minecraft.railx.splitGraph.connectedId
 import com.lhwdev.minecraft.railx.splitGraph.destinationGraph
-import com.lhwdev.minecraft.railx.splitGraph.replaceGraphPreserving
 import com.simibubi.create.content.trains.GlobalRailwayManager
-import com.simibubi.create.content.trains.entity.Train
 import com.simibubi.create.content.trains.entity.TravellingPoint
 import com.simibubi.create.content.trains.graph.DimensionPalette
 import com.simibubi.create.content.trains.graph.TrackEdge
@@ -22,26 +17,36 @@ import com.simibubi.create.content.trains.graph.TrackGraph
 import com.simibubi.create.content.trains.graph.TrackNode
 import net.minecraft.nbt.CompoundTag
 import java.util.*
+import com.lhwdev.minecraft.railx.splitGraph.isReachableTo as isSplitReachableTo
 
+// Split topology for the current world
+
+val isSplitGraphEnabled: Boolean
+	get() = apiOrNull { SplitGraph.enabled } ?: false
+
+infix fun TrackGraph?.isReachableTo(other: TrackGraph?): Boolean =
+	apiOrNull { this isSplitReachableTo other } ?: false
 
 /**
  * Be aware that this also invokes client sync by `TrackGraphConnectedId.connectedIdChanged()`. If you don't want this
  * behavior, use mod jar itself.
  */
 var TrackGraph.connectedId: UUID?
-	get() = apiOrNull { connectedId }
+	get() = apiOrNull { if(SplitGraph.enabled) connectedId else null }
 	set(value) {
-		if(!isApiLoaded) return
+		if(!isSplitGraphEnabled) return
 		connectedId = value
 		TrackGraphConnectedId.connectedIdChanged(this)
 	}
 
 val TrackGraph.connectedGraphs: Collection<UUID>
-	get() = apiOrNull { connectedGraphs } ?: emptyList()
+	get() = apiOrNull { if(SplitGraph.enabled) connectedGraphs else emptyList() } ?: emptyList()
 
 fun TrackGraph.allConnectedGraphsIncludingSelf(manager: GlobalRailwayManager): Set<TrackGraph> =
-	apiOrNull { allConnectedGraphsIncludingSelf(manager) } ?: emptySet()
+	apiOrNull { if(SplitGraph.enabled) allConnectedGraphsIncludingSelf(manager) else setOf(this) } ?: emptySet()
 
+
+// Graph views and travelling-point objects for explicit use
 
 fun mergedTrackGraphOf(graphs: Collection<TrackGraph>): TrackGraph? =
 	apiOrNull { MergedTrackGraphImpl(graphs) }
@@ -58,12 +63,6 @@ var TravellingPoint.destinationGraph: TrackGraph?
 	set(value) {
 		if(isApiLoaded) destinationGraph = value
 	}
-
-
-fun Train.replaceGraphPreserving(from: TrackGraph?, to: TrackGraph?) {
-	if(isApiLoaded) replaceGraphPreserving(from, to)
-	else if(graph == from) graph = to
-}
 
 
 object SplittingTrackNodeUtils {
