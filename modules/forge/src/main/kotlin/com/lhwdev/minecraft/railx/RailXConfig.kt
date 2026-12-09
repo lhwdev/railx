@@ -22,6 +22,13 @@ object RailXConfig {
 			val noTrackOutline: BooleanValue = builder
 				.comment("Disables hitbox(outline) of track curves.")
 				.define("common.no_track_overlay", false)
+			
+			val cullTrackCurves: BooleanValue = builder
+				.comment(
+					"Skip rendering of some curves when not visible. This applies to curves from Flexi Track " +
+						"Block and middleTrack."
+				)
+				.define("common.cull_track_curves", true)
 		}
 		
 		inner class Compat {

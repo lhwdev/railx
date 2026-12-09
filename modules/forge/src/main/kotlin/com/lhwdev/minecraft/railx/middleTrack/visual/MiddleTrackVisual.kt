@@ -18,6 +18,22 @@ class MiddleTrackVisual(
 	override val beziers: Collection<Bezier>
 		get() = listOfNotNull(bezier)
 	
+	override fun recreate() {
+		val previousBezier = bezier
+		delete()
+		
+		bezier = if(previousBezier != null) {
+			Bezier(connection.curve)
+		} else null
+	}
+	
+	override fun delete() {
+		super.delete()
+		bezier = null
+		observedCurve = null
+	}
+	
+	
 	fun sync() {
 		val curve = connection.curve
 		val bezier = this.bezier
@@ -38,13 +54,7 @@ class MiddleTrackVisual(
 			observedCurve = curve
 		}
 		
-		update()
-	}
-	
-	override fun delete() {
-		super.delete()
-		bezier = null
-		observedCurve = null
+		updateState()
 	}
 }
 

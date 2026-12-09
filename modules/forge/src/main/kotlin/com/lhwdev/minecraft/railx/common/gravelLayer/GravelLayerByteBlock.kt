@@ -60,7 +60,7 @@ class GravelLayerByteBlock(properties: Properties) : Block(properties), IWrencha
 		}
 	}
 	
-	@Suppress("WRONG_NULLABILITY_FOR_JAVA_OVERRIDE")
+	@Suppress("WRONG_TYPE_FOR_JAVA_OVERRIDE")
 	override fun getShape(
 		state: BlockState,
 		level: BlockGetter,

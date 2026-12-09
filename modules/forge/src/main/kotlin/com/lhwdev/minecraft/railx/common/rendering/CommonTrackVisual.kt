@@ -1,12 +1,16 @@
 package com.lhwdev.minecraft.railx.common.rendering
 
+import com.lhwdev.minecraft.railx.RailXConfig
 import com.lhwdev.minecraft.railx.common.from
+import com.lhwdev.minecraft.railx.common.to
 import com.lhwdev.minecraft.railx.utils.createInstances
 import com.lhwdev.minecraft.utils.vectors.minus
 import com.mojang.blaze3d.vertex.PoseStack
 import com.simibubi.create.AllPartialModels
 import com.simibubi.create.content.trains.track.BezierConnection
 import com.simibubi.create.foundation.render.SpecialModels
+import dev.engine_room.flywheel.api.instance.Instance
+import dev.engine_room.flywheel.api.visual.DynamicVisual
 import dev.engine_room.flywheel.api.visual.SectionTrackedVisual.SectionCollector
 import dev.engine_room.flywheel.api.visual.ShaderLightVisual
 import dev.engine_room.flywheel.api.visual.Visual
@@ -14,35 +18,32 @@ import dev.engine_room.flywheel.api.visualization.VisualizationContext
 import dev.engine_room.flywheel.lib.instance.InstanceTypes
 import dev.engine_room.flywheel.lib.instance.TransformedInstance
 import dev.engine_room.flywheel.lib.transform.TransformStack
+import dev.engine_room.flywheel.lib.visual.SimpleDynamicVisual
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet
 import it.unimi.dsi.fastutil.longs.LongSet
 import net.createmod.catnip.data.Couple
 import net.createmod.catnip.data.Iterate
+import net.minecraft.core.BlockPos
 import net.minecraft.core.SectionPos
 import net.minecraft.core.Vec3i
 import net.minecraft.util.Mth
+import net.minecraft.world.phys.Vec3
+import org.joml.FrustumIntersection
+import java.util.function.Consumer
+import kotlin.math.sqrt
 
 
-abstract class CommonTrackVisual(context: VisualizationContext) : Visual, ShaderLightVisual {
-	protected val instancerProvider = context.instancerProvider()
-	protected val renderOrigin = context.renderOrigin()
+abstract class CommonTrackVisual(context: VisualizationContext) : CommonVisual(context), SimpleDynamicVisual,
+	ShaderLightVisual {
 	
 	protected var lightSections: SectionCollector? = null
 	
 	
-	protected abstract val beziers: Collection<Bezier>
+	abstract val beziers: Collection<Bezier>
 	
 	
-	override fun update(partialTick: Float) {
-		update()
-	}
-	
-	fun update() {
+	override fun updateState() {
 		updateLightSections()
-	}
-	
-	protected fun updateLightSections() {
-		lightSections?.sections(collectLightSections())
 	}
 	
 	override fun delete() {
@@ -50,9 +51,8 @@ abstract class CommonTrackVisual(context: VisualizationContext) : Visual, Shader
 	}
 	
 	
-	override fun setSectionCollector(collector: SectionCollector?) {
-		lightSections = collector
-		updateLightSections()
+	protected fun updateLightSections() {
+		lightSections?.sections(collectLightSections())
 	}
 	
 	protected open fun collectLightSections(): LongSet {
@@ -62,6 +62,20 @@ abstract class CommonTrackVisual(context: VisualizationContext) : Visual, Shader
 		val out = LongOpenHashSet()
 		for(bezier in beziers) addLightSections(bezier.curve, out)
 		return out
+	}
+	
+	/**
+	 * May assume that given curve is visible in frustum.
+	 *
+	 * Used from middleTrack to determine whether to show specific fake curve.
+	 */
+	open fun isRenderingBezier(from: BlockPos, to: BlockPos): Boolean =
+		beziers.any { it.curve.from == from && it.curve.to == to }
+	
+	
+	override fun setSectionCollector(collector: SectionCollector?) {
+		lightSections = collector
+		updateLightSections()
 	}
 	
 	protected open fun addLightSections(curve: BezierConnection, out: LongSet) {
@@ -82,8 +96,25 @@ abstract class CommonTrackVisual(context: VisualizationContext) : Visual, Shader
 		}
 	}
 	
+	override fun beginFrame(ctx: DynamicVisual.Context) {
+		if(RailXConfig.Client.common.cullTrackCurves.isFalse) {
+			for(bezier in beziers) {
+				bezier.setVisible(true)
+			}
+			return
+		}
+		
+		val cameraPos = ctx.camera().position
+		val frustum = ctx.frustum()
+		for(bezier in beziers) {
+			bezier.updateVisible(cameraPos, frustum)
+		}
+	}
+	
 	
 	open inner class Bezier(val curve: BezierConnection) : Visual {
+		protected var wasVisible: Boolean = true
+		
 		protected val girder: Girder?
 		
 		protected val ties: List<TransformedInstance>
@@ -132,6 +163,45 @@ abstract class CommonTrackVisual(context: VisualizationContext) : Visual, Shader
 			for(d in left) d.delete()
 			for(d in right) d.delete()
 			girder?.delete()
+		}
+		
+		fun updateVisible(cameraPos: Vec3, frustum: FrustumIntersection): Boolean =
+			calculateVisible(cameraPos, frustum).also { setVisible(it) }
+		
+		open fun setVisible(visible: Boolean) {
+			if(visible == wasVisible) return
+			
+			wasVisible = visible
+			for(d in ties) d.setVisible(visible)
+			for(d in left) d.setVisible(visible)
+			for(d in right) d.setVisible(visible)
+			girder?.setVisible(visible)
+		}
+		
+		protected open fun calculateVisible(cameraPos: Vec3, frustum: FrustumIntersection): Boolean {
+			val bounds = curve.bounds
+			
+			// hysteresis margin to prevent flickering
+			val inflate = 2.0f + if(wasVisible) {
+				val distance = sqrt(bounds.distanceToSqr(cameraPos))
+				(distance / 24.0).toFloat()
+			} else 0f
+			
+			return frustum.testAab(
+				(bounds.minX - renderOrigin.x).toFloat() - inflate,
+				(bounds.minY - renderOrigin.y).toFloat() - inflate,
+				(bounds.minZ - renderOrigin.z).toFloat() - inflate,
+				(bounds.maxX - renderOrigin.x).toFloat() + inflate,
+				(bounds.maxY - renderOrigin.y).toFloat() + inflate,
+				(bounds.maxZ - renderOrigin.z).toFloat() + inflate
+			)
+		}
+		
+		fun collectCrumblingInstances(to: Consumer<Instance?>) {
+			ties.forEach(to)
+			left.forEach(to)
+			right.forEach(to)
+			girder?.collectCrumblingInstances(to)
 		}
 	}
 	
@@ -186,12 +256,21 @@ abstract class CommonTrackVisual(context: VisualizationContext) : Visual, Shader
 		override fun update(partialTick: Float) {}
 		
 		override fun delete() {
-			beams.forEach { for(d in it) d.delete() }
-			beamCaps.forEach { c ->
-				c.forEach {
-					for(d in it) d.delete()
-				}
-			}
+			for(beam in beams) beam.forEach { it.delete() }
+			for(beamCap in beamCaps)
+				for(cap in beamCap) cap.forEach { it.delete() }
+		}
+		
+		fun setVisible(visible: Boolean) {
+			for(beam in beams) beam.forEach { it.setVisible(visible) }
+			for(beamCap in beamCaps)
+				for(cap in beamCap) cap.forEach { it.setVisible(visible) }
+		}
+		
+		fun collectCrumblingInstances(to: Consumer<Instance?>) {
+			for(beam in beams) beam.forEach(to)
+			for(beamCap in beamCaps)
+				for(cap in beamCap) cap.forEach(to)
 		}
 	}
 }

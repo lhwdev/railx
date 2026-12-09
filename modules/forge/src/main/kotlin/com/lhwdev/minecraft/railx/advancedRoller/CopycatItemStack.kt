@@ -170,7 +170,7 @@ abstract class CopycatItemStack {
 }
 
 var ItemStack.blockEntityData: CompoundTag?
-	@Suppress("NULLABILITY_MISMATCH_BASED_ON_JAVA_ANNOTATIONS", "UNNECESSARY_SAFE_CALL")
+	@Suppress("TYPE_MISMATCH_BASED_ON_JAVA_ANNOTATIONS", "UNNECESSARY_SAFE_CALL")
 	get() = getOrDefault(DataComponents.BLOCK_ENTITY_DATA, null)?.copyTag()
 	set(value) {
 		if(value != null) this[DataComponents.BLOCK_ENTITY_DATA] = CustomData.of(value)

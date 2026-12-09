@@ -1,6 +1,8 @@
 package com.lhwdev.minecraft.railx.middleTrack.visual
 
 import com.lhwdev.minecraft.railx.common.from
+import com.lhwdev.minecraft.railx.common.rendering.CommonTrackVisual
+import com.lhwdev.minecraft.railx.common.to
 import com.lhwdev.minecraft.railx.flywheel.bc
 import com.lhwdev.minecraft.railx.flywheel.visuals
 import com.lhwdev.minecraft.railx.middleTrack.ConnectionMiddleState
@@ -22,8 +24,14 @@ class MiddleTracksStorage(private val blockEntities: BlockEntityStorage) : Stora
 		visualizationContext,
 		connection = obj,
 		willRender = { curve ->
-			val visual = blockEntities.visualAtPos(curve.from.asLong()) as? TrackVisual
-			val alreadyRendered = visual != null && visual.visuals.any { it.bc.key == curve.key }
+			val visual = blockEntities.visualAtPos(curve.from.asLong())
+			val alreadyRendered = when(visual) {
+				is TrackVisual -> visual.visuals.any { it.bc.key == curve.key }
+				is CommonTrackVisual -> visual.isRenderingBezier(curve.from, curve.to)
+				
+				// Addons might provide yet another visual, it's safe to disable middleTrack for them.
+				else -> visual != null
+			}
 			!alreadyRendered
 		}
 	)

@@ -19,6 +19,10 @@ subprojects {
 			}
 			configureIf<KotlinJvmProjectExtension>("kotlin") {
 				jvmToolchain(javaVersion)
+				coreLibrariesVersion = libs.versions.kotlinStdlib.get()
+				compilerOptions {
+					optIn.add("kotlin.time.ExperimentalTime")
+				}
 			}
 		}
 	}
