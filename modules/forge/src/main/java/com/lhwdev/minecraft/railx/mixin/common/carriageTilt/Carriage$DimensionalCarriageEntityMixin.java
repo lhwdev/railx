@@ -1,15 +1,17 @@
 package com.lhwdev.minecraft.railx.mixin.common.carriageTilt;
 
 import com.lhwdev.minecraft.railx.RailXConfig;
+import com.lhwdev.minecraft.railx.common.carriageTilt.CantCarriageTilt;
 import com.lhwdev.minecraft.railx.common.carriageTilt.DimensionalCarriageEntityWithTilt;
 import com.lhwdev.minecraft.railx.common.carriageTilt.OrientedContraptionEntityWithRoll;
+import com.lhwdev.minecraft.railx.flexiTrack.FlexiDirection;
 import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import net.createmod.catnip.data.Couple;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,17 +21,15 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.Objects;
-
 
 @SuppressWarnings("DataFlowIssue")
 @Mixin(Carriage.DimensionalCarriageEntity.class)
 public class Carriage$DimensionalCarriageEntityMixin implements DimensionalCarriageEntityWithTilt {
 	@Unique
-	private Couple<@Nullable Double> railx$tilt;
+	private Couple<@Nullable FlexiDirection> railx$tilt;
 	
 	@Override
-	public @NotNull Couple<@Nullable Double> getRailx$tilt() {
+	public @NotNull Couple<@Nullable FlexiDirection> getRailx$tilt() {
 		return railx$tilt;
 	}
 	
@@ -44,10 +44,13 @@ public class Carriage$DimensionalCarriageEntityMixin implements DimensionalCarri
 		if(RailXConfig.Server.Value.getCommon().getCarriageTilt().isFalse()) return;
 		CompoundTag tag = cir.getReturnValue();
 		
-		if(railx$tilt.both(Objects::nonNull)) {
+		FlexiDirection first = railx$tilt.getFirst();
+		FlexiDirection second = railx$tilt.getSecond();
+		//noinspection ConstantValue
+		if(first != null && second != null) {
 			var tiltTag = new ListTag();
-			tiltTag.add(DoubleTag.valueOf(railx$tilt.getFirst()));
-			tiltTag.add(DoubleTag.valueOf(railx$tilt.getSecond()));
+			tiltTag.add(first.write());
+			tiltTag.add(second.write());
 			tag.put("railx:Tilt", tiltTag);
 		}
 	}
@@ -56,10 +59,17 @@ public class Carriage$DimensionalCarriageEntityMixin implements DimensionalCarri
 	void onRead(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
 		if(RailXConfig.Server.Value.getCommon().getCarriageTilt().isFalse()) return;
 		
-		if(tag.contains("railx:Tilt")) {
-			var tiltTag = tag.getList("railx:Tilt", DoubleTag.TAG_DOUBLE);
-			railx$tilt.setFirst(tiltTag.getDouble(0));
-			railx$tilt.setSecond(tiltTag.getDouble(1));
+		var directions = tag.getList("railx:Tilt", Tag.TAG_COMPOUND);
+		if(directions.size() == 2) {
+			railx$tilt.setFirst(FlexiDirection.Companion.read(directions.getCompound(0)));
+			railx$tilt.setSecond(FlexiDirection.Companion.read(directions.getCompound(1)));
+			return;
+		}
+		
+		var angles = tag.getList("railx:Tilt", Tag.TAG_DOUBLE);
+		if(angles.size() == 2) {
+			railx$tilt.setFirst(CantCarriageTilt.fromLegacyRollDegrees(angles.getDouble(0)));
+			railx$tilt.setSecond(CantCarriageTilt.fromLegacyRollDegrees(angles.getDouble(1)));
 		}
 	}
 	
@@ -69,19 +79,9 @@ public class Carriage$DimensionalCarriageEntityMixin implements DimensionalCarri
 		var entityWithRoll = (OrientedContraptionEntityWithRoll) entity;
 		entityWithRoll.setRailx$prevRoll(entityWithRoll.getRailx$roll());
 		
-		float roll;
-		if(RailXConfig.Server.Value.getCommon().getCarriageTilt().isFalse()) {
-			roll = 0f;
-		} else {
-			Double first = railx$tilt.getFirst();
-			Double second = railx$tilt.getSecond();
-			
-			//noinspection ConstantValue
-			if(first != null && second != null) {
-				roll = (float) (first + second) / 2;
-			} else {
-				roll = 0f;
-			}
+		float roll = 0f;
+		if(RailXConfig.Server.Value.getCommon().getCarriageTilt().isTrue()) {
+			roll = CantCarriageTilt.calculateRollDegrees(railx$tilt.getFirst(), railx$tilt.getSecond());
 		}
 		entityWithRoll.setRailx$roll(roll);
 		

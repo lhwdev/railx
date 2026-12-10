@@ -3,6 +3,22 @@
   <component name="JsonSchemaMappingsProjectConfiguration">
     <state>
       <map>
+        <entry key="Codex">
+          <value>
+            <SchemaInfo>
+              <option name="name" value="Codex" />
+              <option name="relativePathToSchema" value="https://developers.openai.com/codex/config-schema.json" />
+              <option name="applicationDefined" value="true" />
+              <option name="patterns">
+                <list>
+                  <Item>
+                    <option name="path" value=".codex/config.toml" />
+                  </Item>
+                </list>
+              </option>
+            </SchemaInfo>
+          </value>
+        </entry>
         <entry key="No JSON schema">
           <value>
             <SchemaInfo>

@@ -27,4 +27,10 @@ value class Incline(
 	
 	inline val degree: Double
 		get() = radian * RadToDeg
+	
+	inline val degreeF: Float
+		get() = degree.toFloat()
+	
+	inline fun asAngle(): Angle =
+		Angle(rad = radian)
 }

@@ -1,4 +1,4 @@
-package com.lhwdev.minecraft.railx.mixin.compat.pantographsandwires;
+package com.lhwdev.minecraft.railx.mixin.compat.pantographsandwires.carriageTilt;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;

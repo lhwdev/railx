@@ -37,6 +37,9 @@ interface FlexiDirection {
 	infix fun closeToUnsigned(other: FlexiDirection): Boolean =
 		tangent closeToUnsigned other.tangent && normal closeToUnsigned other.normal
 	
+	fun isFlat(): Boolean =
+		Flat.isFlat(normal)
+	
 	fun mirror(by: Mirror): FlexiDirection
 	
 	fun rotate(by: Rotation): FlexiDirection
@@ -106,6 +109,8 @@ interface FlexiDirection {
 		
 		final override val normal: Vec3
 			get() = Flat.normal
+		
+		override fun isFlat(): Boolean = true
 		
 		abstract override fun mirror(by: Mirror): Flat
 		

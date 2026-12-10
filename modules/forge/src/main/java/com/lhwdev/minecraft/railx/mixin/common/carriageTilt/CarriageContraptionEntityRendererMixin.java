@@ -1,6 +1,6 @@
 package com.lhwdev.minecraft.railx.mixin.common.carriageTilt;
 
-import com.lhwdev.minecraft.railx.common.carriageTilt.CarriageBogeyWithTilt;
+import com.lhwdev.minecraft.railx.common.carriageTilt.CarriageBogeyWithRoll;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.content.trains.entity.CarriageBogey;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntityRenderer;
@@ -23,10 +23,10 @@ public class CarriageContraptionEntityRendererMixin {
 		float partialTicks,
 		CallbackInfo ci
 	) {
-		float tilt = ((CarriageBogeyWithTilt) bogey).getRailx$tilt()
+		float roll = ((CarriageBogeyWithRoll) bogey).getRailx$roll()
 			.getValue(partialTicks);
 		
 		TransformStack.of(ms)
-			.rotateZDegrees(-tilt);
+			.rotateZDegrees(-roll);
 	}
 }

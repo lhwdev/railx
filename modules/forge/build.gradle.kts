@@ -147,6 +147,10 @@ dependencies {
 	optionalModDependency("maven.modrinth:create-electro-energetics:1.21.1-1.1.4")
 	optionalModDependency("maven.modrinth:create-steam-n-rails-1.21.1:0.3.0-alpha.2+neoforge-mc1.21.1")
 	
+	modDevRuntimeMods("maven.modrinth:sable:2.0.6+mc1.21.1")
+	modDevRuntimeMods("maven.modrinth:create-aeronautics:1.3.2+mc1.21.1")
+	optionalModDependency("maven.modrinth:loconautics:0.1.4BETA")
+	
 	compileOnly("de.mrjulsen.mcdragonlib:dragonlib-neoforge:1.21.1-beta-3.0.24")
 	compileOnly("de.mrjulsen.paw:pantographsandwires-neoforge:1.21.1-beta-0.2.2-C6")
 	modDevRuntimeMods("maven.modrinth:dragonlib:1.21.1-beta-3.0.26")

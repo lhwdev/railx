@@ -4,13 +4,19 @@ I wrote this article so that my brain does not forget about this structure.
 As I'm working for lots of things (academic classes, study, lab, service maintenance, other toy projects, ...)
 and my brain capacity hit low.
 
+## Cant causing tilt: `CantCarriageTilt`
+
+This is utility object containing some parts requiring delicate calculations.
+
 ### `DimensionalCarriageEntity.railx$tilt`
 
 Actually, tilt may have be placed in Carriage, i.e. `Carriage.railx$tilt`. But other props like `positionAnchor`
 `rotationAnchors` live inside DCE, so `railx$tilt` is also inside DCE.
 
-- `railx$tilt` is `Couple<Double>`, so that it will contain two separate tilt values of leading/trailing point.
-  This denotes roll of normal vector, originating from `rotationAnchors`.
+- `railx$tilt` stores the two `FlexiDirection` samples from the carriage's leading and trailing points. Each sample
+  retains its tangent and normal. Alignment projects each normal into its track's roll plane before combining them.
+- New saves store both directions. Older saves supply cant angles in degrees, which load as directions on level track
+  until the next anchor update.
   * When carriage is in one dimension, `rotationAnchors` denotes anchor of leading/trailing bogey.
     See `Carriage.updateContraptionAnchors()`.
 

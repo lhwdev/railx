@@ -1,4 +1,4 @@
-package com.lhwdev.minecraft.railx.mixin.compat.electroenergetics;
+package com.lhwdev.minecraft.railx.mixin.compat.electroenergetics.carriageTilt;
 
 import com.george_vi.electroenergetics.simulation.infrastructure.CatenaryModule;
 import com.lhwdev.minecraft.railx.common.carriageTilt.OrientedContraptionEntityWithRoll;

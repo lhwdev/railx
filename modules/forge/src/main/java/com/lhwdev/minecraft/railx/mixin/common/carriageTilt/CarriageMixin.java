@@ -2,12 +2,11 @@ package com.lhwdev.minecraft.railx.mixin.common.carriageTilt;
 
 import com.lhwdev.minecraft.railx.RailXConfig;
 import com.lhwdev.minecraft.railx.common.carriageTilt.DimensionalCarriageEntityWithTilt;
+import com.lhwdev.minecraft.railx.flexiTrack.FlexiDirection;
 import com.lhwdev.minecraft.railx.flexiTrack.rotate.RotationUtils;
-import com.lhwdev.minecraft.railx.splitGraph.TravelingPointSplitUtils;
 import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.entity.TravellingPoint;
-import com.simibubi.create.content.trains.graph.TrackGraph;
 import net.createmod.catnip.data.Couple;
 import net.createmod.catnip.data.Iterate;
 import net.minecraft.resources.ResourceKey;
@@ -50,17 +49,9 @@ public abstract class CarriageMixin {
 			if(dimension.equals(otherDimension) && leading) continue;
 			
 			var dce = (DimensionalCarriageEntityWithTilt) getDimensional(dimension);
-			Couple<Double> tilt = dce.getRailx$tilt();
-			
-			double RAD_TO_DEG = 180 / Math.PI;
-			
-			TrackGraph graph = TravelingPointSplitUtils.getDestinationGraph(point);
-			if(graph == null) graph = train.graph;
-			tilt.setFirst(RotationUtils.getDirectionCant(point, graph) * RAD_TO_DEG);
-			
-			TrackGraph otherGraph = TravelingPointSplitUtils.getDestinationGraph(otherPoint);
-			if(otherGraph == null) otherGraph = train.graph;
-			tilt.setSecond(RotationUtils.getDirectionCant(otherPoint, otherGraph) * RAD_TO_DEG);
+			Couple<FlexiDirection> directions = dce.getRailx$tilt();
+			directions.setFirst(RotationUtils.getDirection(point, train.graph));
+			directions.setSecond(RotationUtils.getDirection(otherPoint, train.graph));
 		}
 	}
 }

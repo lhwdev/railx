@@ -59,16 +59,9 @@ private fun getCant(tangent: Vec3, normal: Vec3): Incline =
 
 fun TravellingPoint.getDirection(graph: TrackGraph?): FlexiDirection {
 	val t = position / edge.length
-	val tangent = edge.getDirectionAt(position)
+	val tangent = edge.getDirectionAt(position) // 'position' is intentional, I wonder why they set param name to 't'
 	val normal = edge.getNormal(graph, t)
 	return FlexiDirection.Two(tangent, normal.normalizeIfNecessary())
-}
-
-fun TravellingPoint.getDirectionCant(graph: TrackGraph?): Incline {
-	val t = position / edge.length
-	val tangent = edge.getDirectionAt(position)
-	val normal = edge.getNormal(graph, t)
-	return getCant(tangent, normal.normalizeIfNecessary())
 }
 
 fun FlexiDirection.rotationValue(): Quaterniond =

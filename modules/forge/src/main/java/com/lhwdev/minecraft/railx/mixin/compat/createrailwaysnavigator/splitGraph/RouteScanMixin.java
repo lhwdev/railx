@@ -1,4 +1,4 @@
-package com.lhwdev.minecraft.railx.mixin.compat.createrailwaysnavigator;
+package com.lhwdev.minecraft.railx.mixin.compat.createrailwaysnavigator.splitGraph;
 
 
 import com.lhwdev.minecraft.railx.splitGraph.TrackGraphConnectedIdUtils;

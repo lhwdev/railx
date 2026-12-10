@@ -66,6 +66,13 @@ ordering = "AFTER"
 side = "BOTH"
 
 [[dependencies."${mod_id}"]]
+modId = "loconautics"
+type = "optional"
+versionRange = "[0.1.3BETA,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies."${mod_id}"]]
 modId = "framedblocks"
 type = "optional"
 versionRange = "[10.4.0,)"

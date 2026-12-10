@@ -1,4 +1,4 @@
-package com.lhwdev.minecraft.railx.mixin.compat.electroenergetics;
+package com.lhwdev.minecraft.railx.mixin.compat.electroenergetics.carriageTilt;
 
 import com.george_vi.electroenergetics.content.railway_electrification.pantograph.PantographMovementBehaviour;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;

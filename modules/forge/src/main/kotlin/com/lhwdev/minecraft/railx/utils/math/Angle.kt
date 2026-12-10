@@ -108,6 +108,15 @@ value class Angle(
 		}
 	
 	/**
+	 * Unbounded degree, same to `rad * RadToDeg`.
+	 */
+	inline val deg: Double
+		get() = rad * RadToDeg
+	
+	inline val degF: Float
+		get() = deg.toFloat()
+	
+	/**
 	 * Strictly bounded to `[0, 360)`.
 	 */
 	val degree: Double

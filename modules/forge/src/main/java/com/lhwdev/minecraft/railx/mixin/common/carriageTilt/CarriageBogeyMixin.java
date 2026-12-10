@@ -1,6 +1,8 @@
 package com.lhwdev.minecraft.railx.mixin.common.carriageTilt;
 
-import com.lhwdev.minecraft.railx.common.carriageTilt.CarriageBogeyWithTilt;
+import com.lhwdev.minecraft.railx.common.carriageTilt.CantCarriageTilt;
+import com.lhwdev.minecraft.railx.common.carriageTilt.CarriageBogeyWithRoll;
+import com.lhwdev.minecraft.railx.flexiTrack.FlexiDirection;
 import com.lhwdev.minecraft.railx.flexiTrack.rotate.RotationUtils;
 import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.entity.CarriageBogey;
@@ -8,7 +10,8 @@ import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.TravellingPoint;
 import com.simibubi.create.content.trains.graph.TrackGraph;
 import net.createmod.catnip.animation.LerpedFloat;
-import net.createmod.catnip.math.AngleHelper;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -19,7 +22,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 
 @Mixin(CarriageBogey.class)
-public abstract class CarriageBogeyMixin implements CarriageBogeyWithTilt {
+public abstract class CarriageBogeyMixin implements CarriageBogeyWithRoll {
+	
+	@Shadow
+	public abstract ResourceKey<Level> getDimension();
+	
 	@Shadow
 	public abstract TravellingPoint leading();
 	
@@ -27,12 +34,15 @@ public abstract class CarriageBogeyMixin implements CarriageBogeyWithTilt {
 	public abstract TravellingPoint trailing();
 	
 	@Shadow public Carriage carriage;
+	@Shadow LerpedFloat yaw;
+	@Shadow LerpedFloat pitch;
+	
 	
 	@Unique LerpedFloat railx$roll;
 	
 	
 	@Override
-	public @NotNull LerpedFloat getRailx$tilt() {
+	public @NotNull LerpedFloat getRailx$roll() {
 		return railx$roll;
 	}
 	
@@ -46,18 +56,21 @@ public abstract class CarriageBogeyMixin implements CarriageBogeyWithTilt {
 	
 	@Inject(method = "updateAngles", at = @At("RETURN"))
 	void updateAngles(CarriageContraptionEntity entity, double distanceMoved, CallbackInfo ci) {
-		float zRot = 0;
+		float bogeyRoll = 0;
 		
-		TravellingPoint leading = leading();
-		if(leading.edge == null || carriage.train.derailed) {
-			// derailed
-		} else {
+		if(!carriage.train.derailed && entity.level().dimension().equals(getDimension())) {
 			TrackGraph graph = carriage.train.graph;
-			double cant1 = RotationUtils.getDirectionCant(leading, graph);
-			double cant2 = RotationUtils.getDirectionCant(trailing(), graph);
-			zRot = AngleHelper.deg((cant1 + cant2) / 2);
+			FlexiDirection leadingDirection = RotationUtils.getDirection(leading(), graph);
+			FlexiDirection trailingDirection = RotationUtils.getDirection(trailing(), graph);
+			
+			bogeyRoll = CantCarriageTilt.calculateBogeyRollDegrees(
+				leadingDirection,
+				trailingDirection,
+				yaw.getValue(),
+				pitch.getValue()
+			);
 		}
 		
-		railx$roll.setValue(zRot);
+		railx$roll.setValue(bogeyRoll);
 	}
 }
