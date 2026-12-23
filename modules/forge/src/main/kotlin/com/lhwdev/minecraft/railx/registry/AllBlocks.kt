@@ -16,6 +16,7 @@ import com.lhwdev.minecraft.railx.registry.registrate.RailXRegistry
 import com.lhwdev.minecraft.railx.registry.registrate.addValidToBlockEntity
 import com.lhwdev.minecraft.railx.registry.registrate.item
 import com.lhwdev.minecraft.railx.splitGraph.block.SplitGraphTrackBlock
+import com.lhwdev.minecraft.railx.splitGraph.block.SplitGraphTrackBlockItem
 import com.lhwdev.minecraft.railx.splitGraph.flexiBlock.FlexiSplitGraphTrackBlock
 import com.railwayteam.railways.registry.CRTags
 import com.railwayteam.railways.registry.CRTrackMaterials
@@ -35,6 +36,7 @@ import com.tterrag.registrate.util.entry.BlockEntry
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.core.Direction
 import net.minecraft.tags.BlockTags
+import net.minecraft.world.item.Item
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.SoundType
@@ -229,6 +231,7 @@ object AllBlocks {
 		name = "split_graph_track",
 		material = TrackMaterial.ANDESITE,
 		factory = ::SplitGraphTrackBlock,
+		itemFactory = ::SplitGraphTrackBlockItem,
 		blockStates = TrackBlockStateGenerator()::generate,
 	) {
 		tag(AllTags.Features.SplitGraph.block)
@@ -254,7 +257,7 @@ inline fun <Track, Material : TrackMaterial> RailXRegistrate.trackBlock(
 	material: Material,
 	crossinline factory: (BlockBehaviour.Properties, Material) -> Track,
 	crossinline blockStates: (DataGenContext<Block, Track>, RegistrateBlockstateProvider) -> Unit,
-	createItem: Boolean = true,
+	noinline itemFactory: ((Track, Item.Properties) -> TrackBlockItem)? = ::TrackBlockItem,
 	builder: BlockBuilder<Track, RailXRegistrate>.() -> Unit,
 ): BlockEntry<Track> where Track : Block, Track : ITrackBlock = block(name, { factory(it, material) }) {
 	initialProperties(SharedProperties::stone)
@@ -275,7 +278,7 @@ inline fun <Track, Material : TrackMaterial> RailXRegistrate.trackBlock(
 	if(!CompatMods.railways || material.trackType != CRTrackMaterials.CRTrackType.MONORAIL) // issue with cinit
 		tag(CreateTags.AllBlockTags.GIRDABLE_TRACKS.tag)
 	
-	if(createItem) item(factory = ::TrackBlockItem) {
+	if(itemFactory != null) item(factory = itemFactory) {
 		tag(CreateTags.AllItemTags.TRACKS.tag)
 		model { c, p -> p.generated(c, Create.asResource("item/track")) }
 		
@@ -300,7 +303,7 @@ inline fun <Track : FlexiTrackBlock> RailXRegistrate.flexiTrackBlock(
 		p.simpleBlock(c.entry, p.models().getExistingFile(Create.asResource("block/track/x_ortho")))
 	},
 	builder: BlockBuilder<Track, RailXRegistrate>.() -> Unit,
-): BlockEntry<Track> = trackBlock(name, material, factory, blockStates, createItem = false) {
+): BlockEntry<Track> = trackBlock(name, material, factory, blockStates, itemFactory = null) {
 	loot { table, block -> table.dropOther(block, block.normalBlock) }
 	
 	builder()

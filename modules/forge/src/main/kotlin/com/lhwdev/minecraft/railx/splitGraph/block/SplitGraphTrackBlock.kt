@@ -1,13 +1,19 @@
 package com.lhwdev.minecraft.railx.splitGraph.block
 
 import com.lhwdev.minecraft.railx.common.addIfConnected
+import com.lhwdev.minecraft.railx.splitGraph.SplitGraph
 import com.simibubi.create.content.trains.graph.TrackNodeLocation
 import com.simibubi.create.content.trains.graph.TrackNodeLocation.DiscoveredLocation
 import com.simibubi.create.content.trains.track.TrackBlock
+import com.simibubi.create.content.trains.track.TrackBlockItem
 import com.simibubi.create.content.trains.track.TrackMaterial
 import net.minecraft.core.BlockPos
+import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceKey
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.InteractionResult
+import net.minecraft.world.item.context.BlockPlaceContext
+import net.minecraft.world.item.context.UseOnContext
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockState
@@ -29,6 +35,10 @@ class SplitGraphTrackBlock(properties: Properties, material: TrackMaterial) : Tr
 		linear: Boolean,
 		connectedTo: TrackNodeLocation?,
 	): Collection<DiscoveredLocation> {
+		if(!SplitGraph.enabled) {
+			return super<TrackBlock>.getConnected(worldIn, pos, state, linear, connectedTo)
+		}
+		
 		if(linear) return emptyList()
 		if(!state.getValue(HAS_BE)) return emptyList()
 		val world = if(connectedTo != null && worldIn is ServerLevel) {
@@ -58,6 +68,19 @@ class SplitGraphTrackBlock(properties: Properties, material: TrackMaterial) : Tr
 		
 		return list
 	}
+}
+
+
+class SplitGraphTrackBlockItem(block: SplitGraphTrackBlock, properties: Properties) :
+	TrackBlockItem(block, properties) {
+	override fun useOn(context: UseOnContext): InteractionResult =
+		if(SplitGraph.enabled) super.useOn(context) else {
+			context.player?.displayClientMessage(Component.literal("splitGraph feature is disabled"), true)
+			InteractionResult.FAIL
+		}
+	
+	override fun place(context: BlockPlaceContext): InteractionResult =
+		if(SplitGraph.enabled) super.place(context) else InteractionResult.FAIL
 }
 
 
