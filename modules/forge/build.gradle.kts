@@ -121,7 +121,7 @@ dependencies {
 	fun optionalModDependency(
 		dependencyNotation: String,
 		dependencyConfiguration: Action<ExternalModuleDependency> = Action {},
-	): Dependency? {
+	): Dependency {
 		val dependency = compileOnly(dependencyNotation, dependencyConfiguration)
 		return modDevRuntimeMods(dependency, dependencyConfiguration)
 	}
@@ -147,7 +147,7 @@ dependencies {
 	optionalModDependency("maven.modrinth:create-electro-energetics:1.21.1-1.1.4")
 	optionalModDependency("maven.modrinth:create-steam-n-rails-1.21.1:0.3.0-alpha.2+neoforge-mc1.21.1")
 	
-	modDevRuntimeMods("maven.modrinth:sable:2.0.6+mc1.21.1")
+	optionalModDependency("maven.modrinth:sable:2.0.6+mc1.21.1")
 	modDevRuntimeMods("maven.modrinth:create-aeronautics:1.3.2+mc1.21.1")
 	optionalModDependency("maven.modrinth:loconautics:0.1.4BETA")
 	

@@ -82,6 +82,8 @@ object RailXConfig {
 	sealed class Server(private val builder: Builder) {
 		val common = Common()
 		
+		val compat = Compat()
+		
 		val carriageMetadata = CarriageMetadata()
 		
 		val realisticSpeed = RealisticSpeed()
@@ -95,6 +97,16 @@ object RailXConfig {
 		val buildTrak = BuildTrak()
 		
 		val splitGraph = SplitGraph()
+		
+		
+		inner class Compat {
+			val loconauticsCantScheduleSpeed: BooleanValue = builder
+				.comment(
+					"Adjust Loconautics schedule speed limits for track cant and sublevel track direction. " +
+						"Requires enabling RailX carriageTilt and Loconautics curve derailment config."
+				)
+				.define("compat.loconautics.cant_schedule_speed", true)
+		}
 		
 		
 		inner class SplitGraph {
