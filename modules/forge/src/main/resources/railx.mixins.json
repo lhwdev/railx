@@ -88,6 +88,7 @@
     "common.noTrackOutline.TrackBlockOutlineMixin",
     "common.reservedSignal.NixieTubeRendererMixin",
     "compat.loconautics.carriageTilt.BogeyRailPointsMixin",
+    "compat.railways.TrackEdgePointHighlighterMixin",
     "flexiTrack.TrackPlacementMixin",
     "flywheel.TrackVisualAccessor",
     "middleTrack.LevelRendererMixin",

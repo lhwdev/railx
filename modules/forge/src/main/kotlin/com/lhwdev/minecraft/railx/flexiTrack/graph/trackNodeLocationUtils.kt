@@ -6,5 +6,5 @@ import com.simibubi.create.content.trains.graph.TrackNodeLocation
 
 
 fun TrackNodeLocation.restoreToOriginal() {
-	(this as ITrackNodeLocation).setVecLocation(null)
+	(this as ITrackNodeLocation).`railx$setVecLocation`(null)
 }

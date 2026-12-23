@@ -3,10 +3,12 @@ package com.lhwdev.minecraft.railx.middleTrack
 import com.lhwdev.minecraft.railx.common.CommonTrackBlockOutline
 import com.lhwdev.minecraft.railx.common.TrackBezierPointSelection
 import com.lhwdev.minecraft.railx.common.primaryPositions
+import com.lhwdev.minecraft.railx.utils.minecraft.isLoaded
 import com.lhwdev.minecraft.utils.vectors.minus
 import com.mojang.blaze3d.vertex.PoseStack
 import com.simibubi.create.content.trains.track.BezierConnection
 import com.simibubi.create.content.trains.track.BezierTrackPointLocation
+import com.simibubi.create.content.trains.track.TrackBlockEntity
 import com.simibubi.create.content.trains.track.TrackBlockOutline
 import com.simibubi.create.foundation.utility.RaycastHelper
 import dev.engine_room.flywheel.lib.transform.TransformStack
@@ -23,6 +25,7 @@ import net.minecraft.network.codec.StreamCodec
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.GameType
+import net.minecraft.world.level.LevelAccessor
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
@@ -50,6 +53,16 @@ class MiddleBezierPointSelection(
 	
 	fun toCreateTrackPointLocation(): BezierTrackPointLocation =
 		BezierTrackPointLocation(toPos, segmentIndex)
+	
+	fun resolveToCreatePointSelection(level: LevelAccessor): TrackBlockOutline.BezierPointSelection? {
+		val from = fromPos
+		if(!level.isLoaded(from)) return null
+		
+		val be = level.getBlockEntity(from) as? TrackBlockEntity ?: return null
+		if(toPos !in be.connections) return null
+		
+		return TrackBlockOutline.BezierPointSelection(be, toCreateTrackPointLocation(), position, angles, tangent)
+	}
 }
 
 class MiddleBezierSource(val middlePos: BlockPos, val index: Int) {

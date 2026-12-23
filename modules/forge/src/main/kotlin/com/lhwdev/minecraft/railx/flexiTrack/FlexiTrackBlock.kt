@@ -229,7 +229,7 @@ open class FlexiTrackBlock(properties: Properties, material: TrackMaterial) :
 				level = world,
 				normal = bc.normals.get(isFirst),
 				tangent = null,
-				yOffset = bc.yOffsetAt(offsetCenter),
+				yOffset = bc.smoothing?.get(isFirst),
 				viaTurn = bc,
 			)
 		}

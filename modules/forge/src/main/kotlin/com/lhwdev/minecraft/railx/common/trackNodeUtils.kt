@@ -86,14 +86,15 @@ class DiscoveredLocationFactory<T : DiscoveredLocation>(
 	val offsetEnd: Vec3
 		get() = offset(1.0)
 	
-	val offsetCenter: Vec3 = offset(0.5)
+	val offsetCenter: Vec3
+		get() = offset(0.5)
 	
 	
 	fun DiscoveredLocation(
 		dimension: ResourceKey<Level>,
 		normal: Vec3,
 		tangent: Vec3?,
-		yOffset: Int = 0,
+		yOffset: Int? = null,
 		firstMaterial: TrackMaterial,
 		secondMaterial: TrackMaterial,
 		viaTurn: BezierConnection? = null,
@@ -102,14 +103,14 @@ class DiscoveredLocationFactory<T : DiscoveredLocation>(
 		materials(firstMaterial, secondMaterial)
 		withNormal(normal)
 		withDirection(tangent)
-		withYOffset(yOffset)
+		if(yOffset != null) withYOffset(yOffset)
 	}
 	
 	fun DiscoveredLocation(
 		level: BlockGetter,
 		normal: Vec3,
 		tangent: Vec3?,
-		yOffset: Int = 0,
+		yOffset: Int? = null,
 		viaTurn: BezierConnection? = null,
 		firstMaterial: TrackMaterial = ITrackBlock.getMaterialSimple(level, offsetStart, viaTurn?.material),
 		secondMaterial: TrackMaterial = ITrackBlock.getMaterialSimple(level, offsetEnd, viaTurn?.material),
@@ -122,4 +123,23 @@ class DiscoveredLocationFactory<T : DiscoveredLocation>(
 		secondMaterial = secondMaterial,
 		viaTurn = viaTurn,
 	)
+}
+
+
+fun BezierConnection.getNodeLocation(t: Double, dimension: ResourceKey<Level>): TrackNodeLocation {
+	val position = when(t) {
+		0.0 -> starts.first
+		1.0 -> starts.second
+		else -> getPosition(t)
+	}
+	val location = TrackNodeLocation(position)
+		.`in`(dimension)
+	smoothing?.let {
+		location.yOffsetPixels = when(t) {
+			0.0 -> it.first
+			1.0 -> it.second
+			else -> yOffsetAt(position)
+		}
+	}
+	return location
 }

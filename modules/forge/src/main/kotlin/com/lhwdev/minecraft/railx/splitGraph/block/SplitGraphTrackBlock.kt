@@ -51,7 +51,7 @@ class SplitGraphTrackBlock(properties: Properties, material: TrackMaterial) : Tr
 				level = world,
 				normal = bc.normals.get(isFirst),
 				tangent = null,
-				yOffset = bc.yOffsetAt(offsetCenter),
+				yOffset = bc.smoothing?.get(isFirst),
 				viaTurn = bc,
 			)
 		}

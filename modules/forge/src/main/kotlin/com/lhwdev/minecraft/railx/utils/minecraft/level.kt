@@ -19,3 +19,14 @@ fun LevelReader.getBlockEntityIfLoaded(pos: BlockPos): BlockEntity? =
 	} else {
 		null
 	}
+
+fun LevelAccessor.isLoaded(pos: BlockPos): Boolean = when {
+	this is Level -> isLoaded(pos)
+	
+	// copied from Level.isLoaded
+	isOutsideBuildHeight(pos) -> false
+	else -> chunkSource.hasChunk(
+		SectionPos.blockToSectionCoord(pos.x),
+		SectionPos.blockToSectionCoord(pos.z)
+	)
+}

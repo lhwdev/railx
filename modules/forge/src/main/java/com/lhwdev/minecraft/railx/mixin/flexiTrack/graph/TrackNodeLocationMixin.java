@@ -5,11 +5,9 @@ import com.lhwdev.minecraft.railx.flexiTrack.graph.ITrackNodeLocation;
 import com.lhwdev.minecraft.railx.flexiTrack.graph.TrackNodeLocationDelta;
 import com.simibubi.create.content.trains.graph.DimensionPalette;
 import com.simibubi.create.content.trains.graph.TrackNodeLocation;
-import net.createmod.catnip.math.VecHelper;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.ByteArrayTag;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
@@ -26,7 +24,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.Objects;
 
 
-@SuppressWarnings("AddedMixinMembersNamePattern")
+/**
+ * Probably the most important part of flexiTrak. This allows fractional offset of each graph TrackNode. Without this,
+ * track blocks and curves may seem flexibly rotated but train will move differently.
+ * <p>
+ * It simply saves offset to {@link TrackNodeLocationDelta}, allowing more precision.
+ * {@link TrackNodeLocation#getLocation()} will now return more precise location: for detail, see
+ * {@link TrackNodeLocationDelta}.
+ *
+ * @see TrackNodeLocationDelta
+ */
+@SuppressWarnings("DataFlowIssue")
 @Mixin(TrackNodeLocation.class)
 public abstract class TrackNodeLocationMixin extends Vec3i implements ITrackNodeLocation {
 	public TrackNodeLocationMixin(int x, int y, int z) {super(x, y, z);}
@@ -47,12 +55,26 @@ public abstract class TrackNodeLocationMixin extends Vec3i implements ITrackNode
 	
 	@Inject(method = "<init>(DDD)V", at = @At("RETURN"))
 	void onInit(double x, double y, double z, CallbackInfo ci) {
-		var location = TrackNodeLocationDelta.of((TrackNodeLocation) (Object) this, x, y, z);
+		var relative = TrackNodeLocationDelta.ofRelative((TrackNodeLocation) (Object) this, x, y, z);
+		var location = railx$canonicalize(relative);
 		if(location != null) {
 			var asYOffset = location.asYOffset();
 			if(asYOffset != -1) yOffsetPixels = asYOffset;
 			else railx$location = location;
 		}
+	}
+	
+	@Unique
+	private TrackNodeLocationDelta railx$canonicalize(TrackNodeLocationDelta relative) {
+		if(relative == null) return null;
+		
+		int steps = TrackNodeLocationDelta.HScale;
+		int shiftX = Math.floorDiv(relative.x + steps / 2, steps);
+		int shiftZ = Math.floorDiv(relative.z + steps / 2, steps);
+		
+		if(shiftX != 0) setX(getX() + shiftX);
+		if(shiftZ != 0) setZ(getZ() + shiftZ);
+		return relative.rebaseToDelta((TrackNodeLocation) (Object) this, shiftX, shiftZ);
 	}
 	
 	
@@ -63,18 +85,22 @@ public abstract class TrackNodeLocationMixin extends Vec3i implements ITrackNode
 	
 	
 	@Override
-	public @Nullable Vec3 getVecLocation() {
+	public @Nullable Vec3 railx$getVecLocation() {
 		TrackNodeLocationDelta location = railx$location;
 		if(location == null) return null;
 		return location.getLocation();
 	}
 	
 	@Override
-	public void setVecLocation(@Nullable Vec3 value) {
+	public void railx$setVecLocation(@Nullable Vec3 value) {
 		if(value == null) {
 			railx$location = null;
 		} else {
-			railx$location = TrackNodeLocationDelta.of((TrackNodeLocation) (Object) this, value);
+			TrackNodeLocationDelta relative = TrackNodeLocationDelta.ofRelative(
+				(TrackNodeLocation) (Object) this,
+				value
+			);
+			railx$location = railx$canonicalize(relative);
 		}
 	}
 	
@@ -99,7 +125,7 @@ public abstract class TrackNodeLocationMixin extends Vec3i implements ITrackNode
 	void onWrite(DimensionPalette dimensions, CallbackInfoReturnable<CompoundTag> cir) {
 		TrackNodeLocationDelta location = railx$location;
 		if(location != null) {
-			cir.getReturnValue().putByteArray("railx:D", location.toByteArray());
+			cir.getReturnValue().put("railx:D", location.write());
 		}
 	}
 	
@@ -109,7 +135,7 @@ public abstract class TrackNodeLocationMixin extends Vec3i implements ITrackNode
 		if(location == null) {
 			buffer.writeBytes(TrackNodeLocationDelta.DefaultAsBytes);
 		} else {
-			buffer.writeBytes(location.toByteArray());
+			location.send(buffer);
 		}
 	}
 	
@@ -120,14 +146,11 @@ public abstract class TrackNodeLocationMixin extends Vec3i implements ITrackNode
 		DimensionPalette dimensions,
 		CallbackInfoReturnable<TrackNodeLocation> cir
 	) {
+		var node = cir.getReturnValue();
+		var self = (TrackNodeLocationMixin) (Object) node;
 		if(tag.get("railx:D") instanceof ByteArrayTag delta) {
-			((TrackNodeLocationMixin) (Object) cir.getReturnValue()).railx$location =
-				TrackNodeLocationDelta.fromByteArray(cir.getReturnValue(), delta.getAsByteArray());
-		}
-		
-		// compatibility
-		if(tag.get("Vec") instanceof ListTag vec) {
-			((TrackNodeLocationMixin) (Object) cir.getReturnValue()).setVecLocation(VecHelper.readNBT(vec));
+			var relative = TrackNodeLocationDelta.read(node, delta);
+			self.railx$location = self.railx$canonicalize(relative);
 		}
 	}
 	
@@ -137,9 +160,8 @@ public abstract class TrackNodeLocationMixin extends Vec3i implements ITrackNode
 		DimensionPalette dimensions,
 		CallbackInfoReturnable<TrackNodeLocation> cir
 	) {
-		byte[] array = new byte[3];
-		buffer.readBytes(array);
-		((TrackNodeLocationMixin) (Object) cir.getReturnValue()).railx$location =
-			TrackNodeLocationDelta.fromByteArray(cir.getReturnValue(), array);
+		var node = cir.getReturnValue();
+		var self = (TrackNodeLocationMixin) (Object) node;
+		self.railx$location = TrackNodeLocationDelta.receive(node, buffer);
 	}
 }
