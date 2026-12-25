@@ -103,7 +103,7 @@ class DiscoveredLocationFactory<T : DiscoveredLocation>(
 		materials(firstMaterial, secondMaterial)
 		withNormal(normal)
 		withDirection(tangent)
-		if(yOffset != null) withYOffset(yOffset)
+		withYOffset(yOffset ?: 0)
 	}
 	
 	fun DiscoveredLocation(

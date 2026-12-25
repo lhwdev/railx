@@ -3,15 +3,19 @@ package com.lhwdev.minecraft.railx.mixin.flexiTrack.graph;
 
 import com.lhwdev.minecraft.railx.flexiTrack.graph.ITrackNodeLocation;
 import com.lhwdev.minecraft.railx.flexiTrack.graph.TrackNodeLocationDelta;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.simibubi.create.content.trains.graph.DimensionPalette;
 import com.simibubi.create.content.trains.graph.TrackNodeLocation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
-import net.minecraft.nbt.ByteArrayTag;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -21,8 +25,14 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.Objects;
+import java.util.Collection;
 
+
+/*
+ * IMPORTANT NOTE: In previous save, `TrackNodeLocation(0, 0.25, 0) would yield `delta = null, yOffsetPixels = 4`.
+ * Code should not assume that `yOffsetPixels` is solely used for smoothing, as node for flexiTrak would be accidentally
+ * considered smoothed.
+ */
 
 /**
  * Probably the most important part of flexiTrak. This allows fractional offset of each graph TrackNode. Without this,
@@ -42,76 +52,148 @@ public abstract class TrackNodeLocationMixin extends Vec3i implements ITrackNode
 	@Shadow
 	public abstract Vec3 getLocation();
 	
-	@Shadow public int yOffsetPixels;
+	@Shadow
+	public int yOffsetPixels;
+	
 	
 	@Unique
-	private TrackNodeLocationDelta railx$location;
+	private static final String railx$DeltaKey = "railx:D";
+	
+	@Unique
+	private TrackNodeLocationDelta railx$delta;
 	
 	
 	@ModifyVariable(method = "<init>(DDD)V", at = @At("HEAD"), index = 3, argsOnly = true)
 	private static double offsetYOnInit(double y) {
-		return y + (1.0 / 64.0) / TrackNodeLocationDelta.VScale;
+		return y + TrackNodeLocationDelta.YBias;
 	}
 	
 	@Inject(method = "<init>(DDD)V", at = @At("RETURN"))
 	void onInit(double x, double y, double z, CallbackInfo ci) {
-		var relative = TrackNodeLocationDelta.ofRelative((TrackNodeLocation) (Object) this, x, y, z);
-		var location = railx$canonicalize(relative);
-		if(location != null) {
-			var asYOffset = location.asYOffset();
-			if(asYOffset != -1) yOffsetPixels = asYOffset;
-			else railx$location = location;
-		}
+		var relative = TrackNodeLocationDelta.Relative.from((TrackNodeLocation) (Object) this, x, y, z);
+		railx$setLocation(relative);
 	}
 	
 	@Unique
-	private TrackNodeLocationDelta railx$canonicalize(TrackNodeLocationDelta relative) {
-		if(relative == null) return null;
+	public void railx$setLocation(TrackNodeLocationDelta.Relative relative) {
+		if(relative == null) {
+			railx$delta = null;
+			return;
+		}
 		
-		int steps = TrackNodeLocationDelta.HScale;
-		int shiftX = Math.floorDiv(relative.x + steps / 2, steps);
-		int shiftZ = Math.floorDiv(relative.z + steps / 2, steps);
+		var self = (TrackNodeLocation) (Object) this;
+		int shiftX = relative.getShiftX();
+		int shiftY = relative.getShiftY();
+		int shiftZ = relative.getShiftZ();
 		
 		if(shiftX != 0) setX(getX() + shiftX);
+		if(shiftY != 0) {
+			setY(getY() + shiftY);
+			if(yOffsetPixels != 0) {
+				int newOffset = yOffsetPixels - shiftY * (16 / 2); // shiftY += 2 <=> BlockPos.offset(0, 1, 0)
+				if(newOffset == 0) relative = relative.withY(self, 0);
+				yOffsetPixels = newOffset;
+				
+			}
+		}
 		if(shiftZ != 0) setZ(getZ() + shiftZ);
-		return relative.rebaseToDelta((TrackNodeLocation) (Object) this, shiftX, shiftZ);
+		
+		railx$delta = relative.canonicalize(self);
 	}
 	
+	@Override
+	public void railx$clearDelta() {
+		railx$delta = null;
+		yOffsetPixels = 0;
+	}
 	
 	@Inject(method = "getLocation", at = @At("HEAD"), cancellable = true)
 	void onGetLocation(CallbackInfoReturnable<Vec3> cir) {
-		if(railx$location != null) cir.setReturnValue(railx$location.getLocation());
+		TrackNodeLocationDelta delta = railx$delta;
+		if(delta != null) cir.setReturnValue(delta.resolve(getY(), yOffsetPixels));
 	}
 	
 	
-	@Override
-	public @Nullable Vec3 railx$getVecLocation() {
-		TrackNodeLocationDelta location = railx$location;
-		if(location == null) return null;
-		return location.getLocation();
+	@ModifyExpressionValue(method = "allAdjacent", at = @At(value = "FIELD", target = "Lcom/simibubi/create/content" +
+		"/trains/graph/TrackNodeLocation;yOffsetPixels:I", opcode = Opcodes.GETFIELD))
+	private int ignorePixelOffsetInAllAdjacent(int original) {
+		// Not likely happen, but just guard against addons.
+		if(original < 0 || original > 15) return original;
+		return 0;
 	}
 	
-	@Override
-	public void railx$setVecLocation(@Nullable Vec3 value) {
-		if(value == null) {
-			railx$location = null;
-		} else {
-			TrackNodeLocationDelta relative = TrackNodeLocationDelta.ofRelative(
-				(TrackNodeLocation) (Object) this,
-				value
-			);
-			railx$location = railx$canonicalize(relative);
+	/**
+	 * Specifically covers the case where flexible tracks has steep gradient, so that its lower endpoint node has `y <
+	 * 0.875`.
+	 */
+	@Inject(method = "allAdjacent", at = @At("RETURN"))
+	private void onAllAdjacent(CallbackInfoReturnable<Collection<BlockPos>> cir, @Local(index = 2) Vec3 vec) {
+		Collection<BlockPos> result = cir.getReturnValue();
+		
+		double UpperStep = 0.5;
+		double Step = 1 / 8.0;
+		
+		int upperY = Mth.floor(vec.y + UpperStep);
+		if(upperY <= Mth.floor(vec.y + Step)) return;
+		
+		int minX = Mth.floor(vec.x - Step);
+		int maxX = Mth.floor(vec.x + Step);
+		int minZ = Mth.floor(vec.z - Step);
+		int maxZ = Mth.floor(vec.z + Step);
+		for(int x = minX; x <= maxX; x++) {
+			for(int z = minZ; z <= maxZ; z++) {
+				result.add(new BlockPos(x, upperY, z));
+			}
 		}
 	}
 	
-	@Inject(method = "equalsIgnoreDim", at = @At("RETURN"), cancellable = true)
-	void onEqualsIgnoreDim(Object other, CallbackInfoReturnable<Boolean> cir) {
-		if(!cir.getReturnValue()) return;
-		if(other instanceof TrackNodeLocation node) {
-			TrackNodeLocationDelta otherDelta = ((TrackNodeLocationMixin) (Object) node).railx$location;
-			cir.setReturnValue(Objects.equals(railx$location, otherDelta));
-		}
+	
+	@Unique
+	private long railx$getNodeY() {
+		return TrackNodeLocationDelta.getNodeY(railx$delta, getY(), yOffsetPixels);
 	}
+	
+	@Unique
+	private int railx$getFraction(int pixels) {
+		return TrackNodeLocationDelta.getFraction(railx$delta, getY(), pixels);
+	}
+	
+	/** Handles yOffsetPixels outside 0..15. */
+	@ModifyExpressionValue(method = "equalsIgnoreDim", at = @At(value = "INVOKE", target = "Lnet/minecraft/core" +
+		"/Vec3i;equals(Ljava/lang/Object;)Z"))
+	private boolean compareBase(boolean original, Object pOther) {
+		if(!(pOther instanceof TrackNodeLocation node)) return original;
+		if(original || (getX() == node.getX() && getZ() == node.getZ() && getY() != node.getY())) {
+			var other = (TrackNodeLocationMixin) (Object) node;
+			return railx$getNodeY() == other.railx$getNodeY();
+		}
+		return false;
+	}
+	
+	@ModifyExpressionValue(method = "equalsIgnoreDim", at = @At(value = "FIELD", target = "Lcom/simibubi/create" +
+		"/content/trains/graph/TrackNodeLocation;yOffsetPixels:I", ordinal = 0, opcode = Opcodes.GETFIELD))
+	private int getOtherFraction(int original, Object pOther) {
+		return ((TrackNodeLocationMixin) pOther).railx$getFraction(original);
+	}
+	
+	@ModifyExpressionValue(method = "equalsIgnoreDim", at = @At(value = "FIELD", target = "Lcom/simibubi/create" +
+		"/content/trains/graph/TrackNodeLocation;yOffsetPixels:I", ordinal = 1, opcode = Opcodes.GETFIELD))
+	private int getSelfFraction(int original) {
+		return railx$getFraction(original);
+	}
+	
+	@ModifyExpressionValue(method = "hashCode", at = @At(value = "FIELD", target = "Lcom/simibubi/create/content" +
+		"/trains/graph/TrackNodeLocation;yOffsetPixels:I", opcode = Opcodes.GETFIELD))
+	private int hashFraction(int original) {
+		return railx$getFraction(original);
+	}
+	
+	@ModifyExpressionValue(method = "hashCode", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content" +
+		"/trains/graph/TrackNodeLocation;getY()I"))
+	private int hashBaseY(int original) {
+		return original + ((int) railx$getNodeY() - getY());
+	}
+	
 	
 	@Unique
 	@Override
@@ -123,22 +205,16 @@ public abstract class TrackNodeLocationMixin extends Vec3i implements ITrackNode
 	
 	@Inject(method = "write", at = @At("RETURN"))
 	void onWrite(DimensionPalette dimensions, CallbackInfoReturnable<CompoundTag> cir) {
-		TrackNodeLocationDelta location = railx$location;
-		if(location != null) {
-			cir.getReturnValue().put("railx:D", location.write());
+		CompoundTag tag = cir.getReturnValue();
+		if(railx$delta != null) {
+			tag.put(railx$DeltaKey, railx$delta.write(yOffsetPixels));
 		}
 	}
 	
 	@Inject(method = "send", at = @At("RETURN"))
 	void onSend(FriendlyByteBuf buffer, DimensionPalette dimensions, CallbackInfo ci) {
-		TrackNodeLocationDelta location = railx$location;
-		if(location == null) {
-			buffer.writeBytes(TrackNodeLocationDelta.DefaultAsBytes);
-		} else {
-			location.send(buffer);
-		}
+		TrackNodeLocationDelta.send(buffer, railx$delta);
 	}
-	
 	
 	@Inject(method = "read", at = @At("RETURN"))
 	private static void onRead(
@@ -146,12 +222,14 @@ public abstract class TrackNodeLocationMixin extends Vec3i implements ITrackNode
 		DimensionPalette dimensions,
 		CallbackInfoReturnable<TrackNodeLocation> cir
 	) {
+		Tag deltaTag = tag.get(railx$DeltaKey);
+		if(deltaTag == null) return;
+		
 		var node = cir.getReturnValue();
 		var self = (TrackNodeLocationMixin) (Object) node;
-		if(tag.get("railx:D") instanceof ByteArrayTag delta) {
-			var relative = TrackNodeLocationDelta.read(node, delta);
-			self.railx$location = self.railx$canonicalize(relative);
-		}
+		
+		var relative = TrackNodeLocationDelta.readAndMutate(node, deltaTag);
+		self.railx$setLocation(relative);
 	}
 	
 	@Inject(method = "receive", at = @At("RETURN"))
@@ -162,6 +240,6 @@ public abstract class TrackNodeLocationMixin extends Vec3i implements ITrackNode
 	) {
 		var node = cir.getReturnValue();
 		var self = (TrackNodeLocationMixin) (Object) node;
-		self.railx$location = TrackNodeLocationDelta.receive(node, buffer);
+		self.railx$delta = TrackNodeLocationDelta.receive(node, buffer);
 	}
 }

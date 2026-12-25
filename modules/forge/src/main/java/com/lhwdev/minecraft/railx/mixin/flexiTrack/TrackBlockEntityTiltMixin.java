@@ -32,7 +32,7 @@ public class TrackBlockEntityTiltMixin {
 	@ModifyExpressionValue(method = "restoreToOriginalCurve", at = @At(value = "NEW", target = "(Lnet/minecraft" +
 		"/world/phys/Vec3;)Lcom/simibubi/create/content/trains/graph/TrackNodeLocation;"))
 	TrackNodeLocation restoreToOriginalStart(TrackNodeLocation original) {
-		TrackNodeLocationUtils.restoreToOriginal(original);
+		TrackNodeLocationUtils.restoreToBaseLocation(original);
 		return original;
 	}
 }
