@@ -147,7 +147,9 @@ dependencies {
 	optionalModDependency("maven.modrinth:create-electro-energetics:1.21.1-1.1.4")
 	optionalModDependency("maven.modrinth:create-steam-n-rails-1.21.1:0.3.0-alpha.2+neoforge-mc1.21.1")
 	
-	optionalModDependency("maven.modrinth:sable:2.0.6+mc1.21.1")
+	val sable = optionalModDependency("maven.modrinth:sable:2.0.6+mc1.21.1")
+	val sableJar = configurations.detachedConfiguration(sable.copy()).elements.map { it.single() }
+	compileOnly(zipTree(sableJar).matching { include("META-INF/jarjar/sable-companion-common-*.jar") })
 	modDevRuntimeMods("maven.modrinth:create-aeronautics:1.3.2+mc1.21.1")
 	optionalModDependency("maven.modrinth:loconautics:0.1.4BETA")
 	
