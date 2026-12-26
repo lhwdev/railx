@@ -3,9 +3,11 @@ package com.lhwdev.minecraft.railx.utils.math
 import com.lhwdev.minecraft.utils.vectors.set
 import com.lhwdev.minecraft.utils.vectors.setLerp
 import com.lhwdev.minecraft.utils.vectors.setMul
+import net.createmod.catnip.math.VecHelper
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector3d
+import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -48,12 +50,13 @@ class Vector3dSlerp(private val from: Vec3, private val to: Vec3) : Vector3dInte
  * @see CreateBezier3dWithNormal
  */
 class Vector3dCreateSlerp(private val from: Vec3, private val to: Vec3) : Vector3dInterpolation {
-	private val constant = from == to
+	// See VecHelperFixMixin
+	private val constant = abs(from.dot(to) - 1) < 0.001
 	private val theta = if(constant) 0.0 else acos(from.dot(to))
 	private val inverseSinTheta = if(constant) 1.0 else (1 / Mth.sin(theta.toFloat())).toDouble()
 	
 	override fun interpolateTo(t: Double, dest: Vector3d): Vector3d {
-		if(constant) return dest.set(from)
+		if(constant) return dest.set(VecHelper.lerp(t.toFloat(), from, to))
 		val parameter = t.toFloat()
 		val second = Mth.sin((theta * parameter).toFloat()).toDouble()
 		
