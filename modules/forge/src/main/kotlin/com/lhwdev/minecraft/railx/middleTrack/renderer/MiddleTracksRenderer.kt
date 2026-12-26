@@ -20,6 +20,8 @@ import net.neoforged.api.distmarker.OnlyIn
 
 @OnlyIn(Dist.CLIENT)
 class MiddleTracksRenderer(level: Level) : CommonTrackRenderer(level) {
+	override val trackTint = if(MiddleTrackDebugRenderer.enabled) MiddleTrackDebugRenderer.CurveTint else null
+	
 	companion object {
 		fun renderAll(ms: PoseStack, buffer: MultiBufferSource, camera: Vec3) {
 			if(!RailXConfig.Server.middleTrack.enabled.orFalse) return

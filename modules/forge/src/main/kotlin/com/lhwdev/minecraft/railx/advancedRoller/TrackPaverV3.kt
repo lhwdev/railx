@@ -1,6 +1,6 @@
 package com.lhwdev.minecraft.railx.advancedRoller
 
-import com.lhwdev.minecraft.railx.utils.math.*
+import com.lhwdev.minecraft.railx.utils.math.Bezier3dWithNormal
 import com.lhwdev.minecraft.utils.vectors.addMul
 import com.lhwdev.minecraft.utils.vectors.setMul
 import com.simibubi.create.content.contraptions.actors.roller.PaveTask
@@ -38,12 +38,7 @@ object TrackPaverV3 {
 		val r1 = radius - .575
 		val r2 = radius + .575
 		
-		val bezier = Bezier3d.from(bc)
-		val normals = if(bc.normals.first closeTo bc.normals.second) {
-			Vector3dLerp(bc.normals.first, bc.normals.second)
-		} else {
-			Vector3dSlerp(bc.normals.first, bc.normals.second)
-		}
+		val bezier = Bezier3dWithNormal.from(bc)
 		
 		val position = Vector3d()
 		val normal = Vector3d()
@@ -69,18 +64,16 @@ object TrackPaverV3 {
 			if(t1 < fromT) continue
 			
 			bezier.positionTo(t, dest = position)
-			normals.interpolateTo(t, dest = normal)
-			bezier.derivativeTo(t, dest = hNormal).normalizeOrZero()
-				.cross(normal).normalizeOrZero()
+			bezier.faceNormalTo(t, dest = normal)
+			bezier.hNormalTo(t, normal, dest = hNormal)
 			
 			position.addMul(normal, -1.175)
 			a.setMul(hNormal, r1).add(position)
 			d.setMul(hNormal, r2).add(position)
 			
 			bezier.positionTo(t1, dest = position)
-			normals.interpolateTo(t1, dest = normal)
-			bezier.derivativeTo(t1, dest = hNormal).normalizeOrZero()
-				.cross(normal).normalizeOrZero()
+			bezier.faceNormalTo(t1, dest = normal)
+			bezier.hNormalTo(t1, normal, dest = hNormal)
 			
 			position.addMul(normal, -1.175)
 			b.setMul(hNormal, r1).add(position)

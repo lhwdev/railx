@@ -24,8 +24,15 @@ class MiddleTrackVisualManager(primaryTracks: BlockEntityStorage) :
 		fun register() {
 			VisualizationManagerContainer.ManagerTypes += MiddleTrackVisualManagerType
 		}
+		
+		fun get(level: LevelAccessor): MiddleTrackVisualManager? =
+			VisualizationManagerContainer.get(level)?.managers?.getManager(MiddleTrackVisualManagerType)
 	}
 	
+	
+	// for debug sake now
+	fun willRender(connection: ConnectionMiddleState): Boolean =
+		connection.canRender && storage.willRender(connection.curve)
 	
 	private var previousConnections = emptySet<ConnectionMiddleState>()
 	

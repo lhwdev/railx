@@ -6,14 +6,13 @@ import com.lhwdev.minecraft.railx.flexiTrack.FlexiTrackBlockItem
 import com.lhwdev.minecraft.railx.middleTrack.CurvedMiddleTrackInteraction
 import com.lhwdev.minecraft.railx.middleTrack.MiddleTrackOutline
 import com.lhwdev.minecraft.railx.middleTrack.MiddleTrackTargetingClient
+import com.lhwdev.minecraft.railx.middleTrack.renderer.MiddleTrackDebugRenderer
 import com.lhwdev.minecraft.railx.middleTrack.renderer.MiddleTracksRenderer
 import com.lhwdev.minecraft.railx.realisticSpeed.control.RealisticSpeedHUD
 import com.lhwdev.minecraft.railx.registry.key.KeyDebounceHandler
 import com.lhwdev.minecraft.railx.throttle.ThrottleHUD
-import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.world.phys.Vec3
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.api.distmarker.OnlyIn
 import net.neoforged.bus.api.SubscribeEvent
@@ -82,21 +81,20 @@ object ClientEvents {
 	fun renderWorld(event: RenderLevelStageEvent) {
 		val renderer = renderStages[event.stage] ?: return
 		
-		val ms = event.poseStack
 		val buffer = Minecraft.getInstance().renderBuffers().bufferSource()
-		val camera = event.camera.position
-		renderer(ms, buffer, camera)
+		renderer(event, buffer)
 	}
 	
 	private val renderStages = mapOf<RenderLevelStageEvent.Stage, Renderer>(
-		RenderLevelStageEvent.Stage.AFTER_PARTICLES to { ms, buffer, camera ->
-			MiddleTrackOutline.drawCurveSelection(ms, buffer, camera)
-			MiddleTrackTargetingClient.render(ms, buffer, camera)
+		RenderLevelStageEvent.Stage.AFTER_PARTICLES to { event, buffer ->
+			MiddleTrackOutline.drawCurveSelection(ms = event.poseStack, buffer, camera = event.camera.position)
+			MiddleTrackTargetingClient.render(ms = event.poseStack, buffer, camera = event.camera.position)
+			MiddleTrackDebugRenderer.render(event, buffer)
 		},
-		RenderLevelStageEvent.Stage.AFTER_ENTITIES to { ms, buffer, camera ->
-			MiddleTracksRenderer.renderAll(ms, buffer, camera)
+		RenderLevelStageEvent.Stage.AFTER_ENTITIES to { event, buffer ->
+			MiddleTracksRenderer.renderAll(ms = event.poseStack, buffer, camera = event.camera.position)
 		},
 	)
 }
 
-typealias Renderer = (ms: PoseStack, buffer: MultiBufferSource, camera: Vec3) -> Unit
+private typealias Renderer = (event: RenderLevelStageEvent, buffer: MultiBufferSource.BufferSource) -> Unit

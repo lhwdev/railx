@@ -23,6 +23,10 @@ object RailXConfig {
 				.comment("Disables hitbox(outline) of track curves.")
 				.define("common.no_track_overlay", false)
 			
+			val debugFakeTracks: BooleanValue = builder
+				.comment("Outlines fake and middle-track blocks, tints fallback curves, and highlights their active entries.")
+				.define("common.debug_fake_tracks", false)
+			
 			val cullTrackCurves: BooleanValue = builder
 				.comment(
 					"Skip rendering of some curves when not visible. This applies to curves from Flexi Track " +
