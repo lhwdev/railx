@@ -13,6 +13,7 @@ import com.simibubi.create.content.trains.track.TrackShape
 import com.simibubi.create.foundation.utility.CreateLang
 import net.createmod.catnip.data.Couple
 import net.createmod.catnip.math.VecHelper
+import net.createmod.catnip.nbt.NBTHelper
 import net.minecraft.core.BlockPos
 import net.minecraft.core.HolderLookup
 import net.minecraft.core.registries.BuiltInRegistries
@@ -158,7 +159,7 @@ class FlexiPlacementInfo(
 		companion object {
 			fun read(tag: CompoundTag): TrackEnd = TrackEnd(
 				state = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), tag.getCompound("State")),
-				pos = NbtUtils.readBlockPos(tag, "Pos").get(),
+				pos = NBTHelper.readBlockPos(tag, "Pos"),
 				end = VecHelper.readNBT(tag.get("End") as ListTag),
 				tangent = VecHelper.readNBT(tag.get("Tangent") as ListTag),
 				normal = VecHelper.readNBT(tag.get("Normal") as ListTag),

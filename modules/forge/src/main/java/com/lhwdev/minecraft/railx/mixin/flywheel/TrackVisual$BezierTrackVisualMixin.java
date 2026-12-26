@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 
-@Mixin(targets = "com.simibubi.create.content.trains.track.TrackVisual.BezierTrackVisual")
+@Mixin(targets = "com.simibubi.create.content.trains.track.TrackVisual$BezierTrackVisual")
 public class TrackVisual$BezierTrackVisualMixin implements TrackVisual_BezierTrackVisualExtension {
 	@Unique
 	private BezierConnection railx$bc;

@@ -172,6 +172,10 @@ dependencies {
 	modDevRuntimeMods("maven.modrinth:worldedit:7.3.8")
 }
 
+tasks.processResources {
+	exclude("data/**/*.md")
+}
+
 tasks.jar { enabled = false }
 tasks.shadowJar {
 	archiveVersion = actualVersion
