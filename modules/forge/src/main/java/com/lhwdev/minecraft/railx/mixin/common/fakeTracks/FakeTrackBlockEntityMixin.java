@@ -1,6 +1,7 @@
 package com.lhwdev.minecraft.railx.mixin.common.fakeTracks;
 
 import com.lhwdev.minecraft.railx.RailXConfig;
+import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.trains.track.FakeTrackBlockEntity;
 import com.simibubi.create.foundation.blockEntity.SyncedBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -23,13 +24,13 @@ public abstract class FakeTrackBlockEntityMixin extends SyncedBlockEntity {
 	@Override
 	public void onLoad() {
 		super.onLoad();
-		if(RailXConfig.Server.Value.getCommon().getNoFakeTracks().isTrue())
+		if(AllBlocks.FAKE_TRACK.has(getBlockState()) && RailXConfig.Server.Value.getCommon().getNoFakeTracks().isTrue())
 			Objects.requireNonNull(level).removeBlock(worldPosition, false);
 	}
 	
 	@Inject(method = "randomTick", at = @At("HEAD"))
 	void randomTick(CallbackInfo ci) {
-		if(RailXConfig.Server.Value.getCommon().getNoFakeTracks().isTrue())
+		if(AllBlocks.FAKE_TRACK.has(getBlockState()) && RailXConfig.Server.Value.getCommon().getNoFakeTracks().isTrue())
 			Objects.requireNonNull(level).removeBlock(worldPosition, false);
 	}
 }

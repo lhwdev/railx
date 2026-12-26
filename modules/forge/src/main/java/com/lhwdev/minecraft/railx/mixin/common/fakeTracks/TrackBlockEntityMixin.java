@@ -22,13 +22,20 @@ public abstract class TrackBlockEntityMixin extends SmartBlockEntity {
 	
 	@Inject(method = "<init>", at = @At("RETURN"))
 	void afterInitialize(CallbackInfo ci) {
-		var tickRate = RailXConfig.Server.Value.getCommon().getFakeTracksManageTickRate().getAsInt();
+		var commonConfig = RailXConfig.Server.Value.getCommon();
+		
+		var tickRate = commonConfig.getFakeTracksManageTickRate().getAsInt();
 		if(tickRate != 0) setLazyTickRate(tickRate);
+		
+		if(commonConfig.getFakeTracksRandomizeTick().isTrue()) {
+			lazyTickCounter += FakeTracks.INSTANCE.getRandomizedTickSource().nextInt(20);
+		}
 	}
 	
 	@Inject(method = "manageFakeTracksAlong", at = @At("HEAD"), cancellable = true)
 	void manageFakeTracksAlong(BezierConnection bc, boolean remove, CallbackInfo ci) {
-		if(RailXConfig.Server.Value.getCommon().getOptimizeFakeTracks().isFalse()) return;
+		var config = RailXConfig.Server.Value.getCommon();
+		if(config.getOptimizeFakeTracks().isFalse() && config.getNoFakeTracks().isFalse()) return;
 		
 		FakeTracks.INSTANCE.manageFakeTracksFor(Objects.requireNonNull(level), bc, remove);
 		ci.cancel();

@@ -1,15 +1,19 @@
 package com.lhwdev.minecraft.railx.utils.math
 
+import com.lhwdev.minecraft.utils.vectors.set
 import com.lhwdev.minecraft.utils.vectors.setLerp
+import com.lhwdev.minecraft.utils.vectors.setMul
+import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector3d
 import kotlin.math.acos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 
 fun Vector3d.normalizeOrZero(): Vector3d {
-	val length = length()
-	return if(length < 1e-4) zero() else mul(1.0 / length)
+	val length = lengthSquared()
+	return if(length < 1e-8) zero() else mul(1.0 / sqrt(length))
 }
 
 
@@ -22,9 +26,6 @@ class Vector3dLerp(private val from: Vec3, private val to: Vec3) : Vector3dInter
 		dest.setLerp(from, to, t)
 }
 
-/**
- * [from] and [to] should not be mutated.
- */
 class Vector3dSlerp(private val from: Vec3, private val to: Vec3) : Vector3dInterpolation {
 	private val theta = acos(from.dot(to))
 	private val inverseSinTheta = 1.0 / sin(theta)
@@ -37,5 +38,28 @@ class Vector3dSlerp(private val from: Vec3, private val to: Vec3) : Vector3dInte
 			(from.y * first + to.y * second) * inverseSinTheta,
 			(from.z * first + to.z * second) * inverseSinTheta,
 		)
+	}
+}
+
+/**
+ * Variant that is similar to [Vector3dSlerp] but reproduces
+ * [VecHelper.slerp][net.createmod.catnip.math.VecHelper.slerp], including its bugs.
+ *
+ * @see CreateBezier3dWithNormal
+ */
+class Vector3dCreateSlerp(private val from: Vec3, private val to: Vec3) : Vector3dInterpolation {
+	private val constant = from == to
+	private val theta = if(constant) 0.0 else acos(from.dot(to))
+	private val inverseSinTheta = if(constant) 1.0 else (1 / Mth.sin(theta.toFloat())).toDouble()
+	
+	override fun interpolateTo(t: Double, dest: Vector3d): Vector3d {
+		if(constant) return dest.set(from)
+		val parameter = t.toFloat()
+		val second = Mth.sin((theta * parameter).toFloat()).toDouble()
+		
+		// It does not definitely match original formula of slerp, but reproduces VecHelper.slerp as-is
+		return dest.setMul(from, Mth.sin(1 - parameter) * theta)
+			.add(to.x * second, to.y * second, to.z * second)
+			.mul(inverseSinTheta)
 	}
 }

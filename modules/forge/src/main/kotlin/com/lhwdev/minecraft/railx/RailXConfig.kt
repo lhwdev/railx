@@ -157,8 +157,18 @@ object RailXConfig {
 				.defineInRange("common.manual_station.disassemble_limit", 0.2, 0.0, 0.5)
 			
 			val fakeTracksManageTickRate: IntValue = builder
-				.comment("Overrides tick rate how often fake tracks are updated. Set to 0 to use default value in create, which is 100 ticks.")
+				.comment(
+					"Overrides tick rate how often fake tracks are updated. Set to 0 to use default value in create, " +
+						"which is 100 ticks."
+				)
 				.defineInRange("common.fake_tracks.update_tick_rate", 0, 0, Int.MAX_VALUE)
+			
+			val fakeTracksRandomizeTick: BooleanValue = builder
+				.comment(
+					"Randomizes when fake tracks are updated. Track blocks loaded at the same time will tick " +
+						"in synchronized manner, which might cause server to lag."
+				)
+				.define("common.fake_tracks.randomize_tick", true)
 			
 			val noFakeTracksForUnloadedChunk: BooleanValue = builder
 				.comment(

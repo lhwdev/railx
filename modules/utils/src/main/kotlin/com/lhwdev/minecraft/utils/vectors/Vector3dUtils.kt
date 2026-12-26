@@ -1,4 +1,4 @@
-@file:Suppress("DuplicatedCode")
+@file:Suppress("DuplicatedCode", "NOTHING_TO_INLINE")
 
 package com.lhwdev.minecraft.utils.vectors
 
@@ -31,16 +31,14 @@ fun Vector3d.setMul(v: Vector3d, scalar: Double): Vector3d {
 }
 
 fun Vector3d.addMul(v: Vec3, scalar: Double): Vector3d {
-	x += v.x * scalar
-	y += v.y * scalar
-	z += v.z * scalar
+	x = Math.fma(v.x, scalar, x)
+	y = Math.fma(v.y, scalar, y)
+	z = Math.fma(v.z, scalar, z)
 	return this
 }
 
-fun Vector3d.addMul(v: Vector3d, scalar: Double): Vector3d {
-	x += v.x * scalar
-	y += v.y * scalar
-	z += v.z * scalar
+inline fun Vector3d.addMul(v: Vector3d, scalar: Double): Vector3d {
+	fma(scalar, v)
 	return this
 }
 
