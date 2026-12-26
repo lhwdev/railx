@@ -9,30 +9,30 @@ import net.minecraft.world.level.block.Block
 object RailwaysCasingExtension {
 	@JvmStatic
 	var TrackBlockEntity.isAlternate: Boolean
-		get() = (this as IHasTrackCasing).isAlternate
+		get() = (this as IHasTrackCasing).`railways$isAlternate`()
 		set(value) {
-			(this as IHasTrackCasing).isAlternate = value
+			(this as IHasTrackCasing).`railways$setAlternate`(value)
 		}
 	
 	@JvmStatic
 	var TrackBlockEntity.trackCasing: Block?
-		get() = (this as IHasTrackCasing).trackCasing
+		get() = (this as IHasTrackCasing).`railways$getTrackCasing`()
 		set(value) {
-			(this as IHasTrackCasing).trackCasing = value
+			(this as IHasTrackCasing).`railways$setTrackCasing`(value)
 		}
 	
 	
 	@JvmStatic
 	var BezierConnection.isAlternate: Boolean
-		get() = (this as IHasTrackCasing).isAlternate
+		get() = (this as IHasTrackCasing).`railways$isAlternate`()
 		set(value) {
-			(this as IHasTrackCasing).isAlternate = value
+			(this as IHasTrackCasing).`railways$setAlternate`(value)
 		}
 	
 	@JvmStatic
 	var BezierConnection.trackCasing: Block?
-		get() = (this as IHasTrackCasing).trackCasing
+		get() = (this as IHasTrackCasing).`railways$getTrackCasing`()
 		set(value) {
-			(this as IHasTrackCasing).trackCasing = value
+			(this as IHasTrackCasing).`railways$setTrackCasing`(value)
 		}
 }

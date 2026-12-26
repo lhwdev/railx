@@ -275,9 +275,9 @@ open class FlexiTrackBlock(properties: Properties, material: TrackMaterial) :
 		hit: BlockHitResult,
 	): ItemInteractionResult {
 		if(CompatMods.railways) {
-			CustomTrackBlock.casingUse(state, level, pos, player, hand, hit)
+			CustomTrackBlock.casingUse(stack, state, level, pos, player, hand, hit)
 				?.let {
-					if(it == InteractionResult.FAIL) return ItemInteractionResult.FAIL
+					if(it == ItemInteractionResult.FAIL) return ItemInteractionResult.FAIL
 					if(it.consumesAction()) return ItemInteractionResult.sidedSuccess(level.isClientSide)
 				}
 		}

@@ -144,25 +144,25 @@ dependencies {
 	implementation("com.tterrag.registrate:Registrate:MC1.21-1.3.0+67")
 	
 	// for mod compatibility
-	optionalModDependency("maven.modrinth:create-electro-energetics:1.21.1-1.1.4")
-	optionalModDependency("maven.modrinth:create-steam-n-rails-1.21.1:0.3.0-alpha.2+neoforge-mc1.21.1")
+	optionalModDependency("maven.modrinth:create-electro-energetics:1.21.1-1.1.5")
+	optionalModDependency("maven.modrinth:create-steam-n-rails:1.8.1+neoforge-mc1.21.1")
 	
-	val sable = optionalModDependency("maven.modrinth:sable:2.0.6+mc1.21.1")
+	val sable = optionalModDependency("maven.modrinth:sable:2.0.7+mc1.21.1")
 	val sableJar = configurations.detachedConfiguration(sable.copy()).elements.map { it.single() }
 	compileOnly(zipTree(sableJar).matching { include("META-INF/jarjar/sable-companion-common-*.jar") })
-	modDevRuntimeMods("maven.modrinth:create-aeronautics:1.3.2+mc1.21.1")
-	optionalModDependency("maven.modrinth:loconautics:0.1.4BETA")
+	modDevRuntimeMods("maven.modrinth:create-aeronautics:1.3.3+mc1.21.1")
+	optionalModDependency("maven.modrinth:loconautics:0.1.5BETA")
 	
-	compileOnly("de.mrjulsen.mcdragonlib:dragonlib-neoforge:1.21.1-beta-3.0.24")
-	compileOnly("de.mrjulsen.paw:pantographsandwires-neoforge:1.21.1-beta-0.2.2-C6")
-	modDevRuntimeMods("maven.modrinth:dragonlib:1.21.1-beta-3.0.26")
-	modDevRuntimeMods("maven.modrinth:create-pantographs-and-wires:1.21.1-beta-0.2.2-C6")
+	compileOnly("de.mrjulsen.mcdragonlib:dragonlib-neoforge:3.1.1+mc1.21.1")
+	compileOnly("de.mrjulsen.paw:pantographsandwires-neoforge:1.21.1-beta-0.2.3-C6")
+	modDevRuntimeMods("maven.modrinth:dragonlib:3.1.1+1.21.1-neoforge")
+	modDevRuntimeMods("maven.modrinth:create-pantographs-and-wires:1.21.1-beta-0.2.3-C6")
 	
-	optionalModDependency("maven.modrinth:framedblocks:10.5.3")
+	optionalModDependency("maven.modrinth:framedblocks:10.6.3")
 	
-	optionalModDependency("maven.modrinth:xaeros-world-map:neoforge-1.21.1-1.40.16")
+	optionalModDependency("maven.modrinth:xaeros-world-map:neoforge-1.21.1-1.47.0")
 	
-	optionalModDependency("maven.modrinth:copycats:3.0.4+mc.1.21.1-neoforge")
+	optionalModDependency("maven.modrinth:copycats:3.0.11+mc.1.21.1-neoforge")
 	
 	// optional mod dependencies
 	compileOnly("com.sk89q.worldedit:worldedit-neoforge-mc1.21:7.3.8") {
