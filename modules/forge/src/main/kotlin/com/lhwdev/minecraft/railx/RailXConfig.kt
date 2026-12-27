@@ -167,12 +167,12 @@ object RailXConfig {
 				)
 				.defineInRange("common.fake_tracks.update_tick_rate", 0, 0, Int.MAX_VALUE)
 			
-			val fakeTracksRandomizeTick: BooleanValue = builder
+			val fakeTracksDeferTick: IntValue = builder
 				.comment(
-					"Randomizes when fake tracks are updated. Track blocks loaded at the same time will tick " +
-						"in synchronized manner, which might cause server to lag."
+					"Defer first update of fake tracks, and randomize. Track blocks loaded at the same time will " +
+						"tick in synchronized manner, which might cause server to lag. Specify max ticks to defer."
 				)
-				.define("common.fake_tracks.randomize_tick", true)
+				.defineInRange("common.fake_tracks.randomize_tick", 20, 0, Int.MAX_VALUE)
 			
 			val noFakeTracksForUnloadedChunk: BooleanValue = builder
 				.comment(
