@@ -4,6 +4,7 @@ import com.lhwdev.minecraft.railx.common.PreciseTrackPlacementOverlay
 import com.lhwdev.minecraft.railx.flexiTrack.CurvedFlexiTrackInteraction
 import com.lhwdev.minecraft.railx.flexiTrack.FlexiTrackBlockItem
 import com.lhwdev.minecraft.railx.middleTrack.CurvedMiddleTrackInteraction
+import com.lhwdev.minecraft.railx.middleTrack.MiddleTrackClient
 import com.lhwdev.minecraft.railx.middleTrack.MiddleTrackOutline
 import com.lhwdev.minecraft.railx.middleTrack.MiddleTrackTargetingClient
 import com.lhwdev.minecraft.railx.middleTrack.renderer.MiddleTrackDebugRenderer
@@ -32,6 +33,7 @@ object ClientEvents {
 	
 	@SubscribeEvent
 	fun onTickPost(event: ClientTickEvent.Post) {
+		MiddleTrackClient.clientTick()
 		MiddleTrackTargetingClient.clientTick()
 	}
 	

@@ -9,7 +9,7 @@ fun <T> ModConfigSpec.ConfigValue<T>.getOrNull(): T? = try {
 	null
 }
 
-fun <T> ModConfigSpec.ConfigValue<T>.getOrDefault(default: T): T = try {
+fun <T> ModConfigSpec.ConfigValue<T>.getOrDefault(default: T = this.default): T = try {
 	get()
 } catch(_: IllegalStateException) {
 	default

@@ -2,6 +2,7 @@ package com.lhwdev.minecraft.railx.middleTrack
 
 import com.lhwdev.minecraft.railx.RailXConfig
 import com.lhwdev.minecraft.railx.common.asPrimary
+import com.lhwdev.minecraft.railx.utils.getOrDefault
 import com.lhwdev.minecraft.railx.utils.minecraft.getBlockEntityIfLoaded
 import com.simibubi.create.content.trains.track.BezierConnection
 import com.simibubi.create.content.trains.track.TrackBlockEntity
@@ -15,10 +16,21 @@ import net.minecraft.world.level.LevelAccessor
 
 val GlobalConnections: WorldAttached<ConnectionMiddles> = WorldAttached { level -> ConnectionMiddles(level) }
 
-
+/**
+ * Manages [ConnectionMiddleState] for level.
+ *
+ * ## Entrypoint
+ *
+ * - From track block: [updateTrack], [removeTrack]. `be.connection` is regarded previous state.
+ * - From [MiddleTrackBlock]: [updateMiddle], [removeMiddle]. same.
+ *
+ * @see GlobalConnections
+ */
 class ConnectionMiddles(private val level: LevelAccessor) : Iterable<ConnectionMiddleState> {
 	private val primaryToMiddles =
 		Long2ObjectOpenHashMap<Long2ObjectArrayMap<ConnectionMiddleState>>()
+	
+	private var hasPendingValidation = false
 	
 	operator fun get(from: BlockPos, to: BlockPos): ConnectionMiddleState? =
 		primaryToMiddles.get(from.asLong())?.get(to.asLong())
@@ -32,7 +44,24 @@ class ConnectionMiddles(private val level: LevelAccessor) : Iterable<ConnectionM
 	override fun iterator(): Iterator<ConnectionMiddleState> =
 		primaryToMiddles.values.asSequence().flatMap { it.values }.iterator()
 	
+	fun revalidatePending() { // client
+		if(!hasPendingValidation) return
+		
+		var stillPending = false
+		for(destinations in primaryToMiddles.values) {
+			for(state in destinations.values) {
+				if(!state.canRender && !state.revalidate()) {
+					stillPending = true
+				}
+			}
+		}
+		hasPendingValidation = stillPending
+	}
 	
+	
+	/**
+	 * [pos] from track block or middle track block.
+	 */
 	private fun removeCurves(pos: BlockPos, curves: List<BezierConnection>) {
 		for(removed in curves) {
 			val curve = removed.asPrimary()
@@ -62,24 +91,39 @@ class ConnectionMiddles(private val level: LevelAccessor) : Iterable<ConnectionM
 		
 		val replacement = ConnectionMiddleState(level, curve)
 		destinations[to] = replacement
+		
 		if(previous != null) for(pos in previous.allMiddles) {
 			if(pos == updatingMiddle) continue
-			val middle = level.getBlockEntityIfLoaded(pos) as? MiddleTrackBlockEntity ?: continue
-			if(!level.isClientSide) {
-				val remaining = middle.connections.filter {
-					// note that MiddleTrackBlock does not necessarily target only one curve.
-					!previous.matches(it) || replacement.matches(it)
+			when(val be = level.getBlockEntityIfLoaded(pos)) {
+				is MiddleTrackBlockEntity -> {
+					if(!level.isClientSide) {
+						val remaining = be.connections.filter {
+							// note that MiddleTrackBlock does not necessarily target only one curve.
+							!previous.matches(it) || replacement.matches(it)
+						}
+						
+						if(remaining.size != be.connections.size)
+							be.updateConnections(remaining)
+					}
+					if(be.connections.any { replacement.matches(it) })
+						replacement.addMiddle(pos, valid = true)
 				}
 				
-				if(remaining.size != middle.connections.size)
-					middle.updateConnections(remaining)
+				is TrackBlockEntity -> {
+					val other = if(pos == curve.bePositions.first) curve.bePositions.second else curve.bePositions.first
+					val existing = be.connections[other]?.asPrimary()
+					if(existing != null && replacement.matches(existing))
+						replacement.addEndpoint(pos, existing)
+				}
 			}
-			if(middle.connections.any { replacement.matches(it) })
-				replacement.addMiddle(pos, valid = true)
 		}
 		return replacement
 	}
 	
+	/**
+	 * Previous values is from `be.connections`.
+	 * All connections should be [primary][BezierConnection.primary].
+	 */
 	fun updateMiddle(be: MiddleTrackBlockEntity, value: List<BezierConnection>): List<BezierConnection> {
 		check(value.all { it.primary }) { "given value is not primary" }
 		val previous = be.connections
@@ -87,8 +131,6 @@ class ConnectionMiddles(private val level: LevelAccessor) : Iterable<ConnectionM
 		
 		val rejected = mutableListOf<BezierConnection>()
 		for(curve in value.withoutIdentity(previous)) {
-			if(curve.length < RailXConfig.Server.middleTrack.placeGap.asInt) continue
-			
 			val from = curve.bePositions.first
 			val to = curve.bePositions.second
 			val endpoint = endpointCurve(from, to) ?: endpointCurve(to, from)
@@ -107,6 +149,7 @@ class ConnectionMiddles(private val level: LevelAccessor) : Iterable<ConnectionM
 			
 			val state = stateFor(endpoint ?: curve, updatingMiddle = be.blockPos)
 			state.addMiddle(be.blockPos, valid)
+			if(!state.canRender) hasPendingValidation = true
 		}
 		
 		if(level.isClientSide || rejected.isEmpty()) return value
@@ -118,6 +161,9 @@ class ConnectionMiddles(private val level: LevelAccessor) : Iterable<ConnectionM
 	}
 	
 	
+	/**
+	 * Run from secondary track block of connection.
+	 */
 	fun updateTrack(be: TrackBlockEntity, previous: List<BezierConnection>) {
 		val current = be.connections
 		val removed = previous.filter { old ->
@@ -133,11 +179,15 @@ class ConnectionMiddles(private val level: LevelAccessor) : Iterable<ConnectionM
 			}
 			
 			if(primary != null && !primary.matchesMiddleCurve(curve)) continue
-			if(curve.length < RailXConfig.Server.middleTrack.placeGap.asInt) continue
-			
-			if(get(curve.bePositions) == null) continue
 			
 			val matching = primary ?: curve
+			if(get(curve.bePositions) == null) { // probably no MiddleTrackBlock exists
+				if(connection.primary) continue
+				
+				// 8 = 16(chunk) * 0.5: ...just though half is proper
+				if(matching.length < 8 * RailXConfig.Server.middleTrack.placeGap.getOrDefault())
+					continue
+			}
 			stateFor(matching).addEndpoint(be.blockPos, matching)
 		}
 	}

@@ -102,7 +102,7 @@ object MiddleTrackTargetingClient {
 		}
 		
 		
-		if(target == previousResult) {
+		if(target == previousResult && previousResult?.location != null) {
 			currentSelected = previousResult
 			return
 		}

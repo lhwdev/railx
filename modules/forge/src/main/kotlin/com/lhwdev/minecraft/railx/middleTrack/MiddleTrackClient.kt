@@ -2,11 +2,12 @@ package com.lhwdev.minecraft.railx.middleTrack
 
 import com.lhwdev.minecraft.railx.RailXConfig
 import com.lhwdev.minecraft.railx.utils.getOrNull
+import com.lhwdev.minecraft.railx.utils.orFalse
 import com.simibubi.create.content.trains.track.TrackBlockEntity
+import dev.engine_room.flywheel.api.visualization.VisualizationManager
 import net.createmod.catnip.data.WorldAttached
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
-import net.minecraft.network.chat.Component
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.api.distmarker.OnlyIn
 
@@ -15,6 +16,18 @@ import net.neoforged.api.distmarker.OnlyIn
 object MiddleTrackClient {
 	val LoadedTracks: WorldAttached<Set<BlockPos>> = WorldAttached { emptySet() }
 	
+	private var revalidateTicker = 0
+	
+	
+	fun clientTick() {
+		if(!RailXConfig.Server.middleTrack.enabled.orFalse) return
+		
+		if(++revalidateTicker < 5) return
+		revalidateTicker = 0
+		
+		val level = Minecraft.getInstance().level ?: return
+		GlobalConnections[level].revalidatePending()
+	}
 	
 	/**
 	 * Note: called from mixin; called after `LevelRenderer.compileSections`
@@ -25,21 +38,14 @@ object MiddleTrackClient {
 		
 		val loaded = LoadedTracks[level]
 		
-		if(RailXConfig.Server.middleTrack.enabled.getOrNull() != true) {
+		if(
+			RailXConfig.Server.middleTrack.enabled.getOrNull() != true ||
+			VisualizationManager.supportsVisualization(level)
+		) {
 			if(loaded.isEmpty()) return
 			
 			LoadedTracks.put(level, emptySet())
 			return
-		}
-		
-		if(RailXConfig.Server.common.optimizeFakeTracks.isFalse) {
-			minecraft.player?.sendSystemMessage(
-				Component.literal(
-					"railx: common.optimizeFakeTracks is turned off, but required for middleTrack feature. " +
-						"turning it on..."
-				)
-			)
-			RailXConfig.Server.common.optimizeFakeTracks.set(true)
 		}
 		
 		val tracks = mutableSetOf<BlockPos>()

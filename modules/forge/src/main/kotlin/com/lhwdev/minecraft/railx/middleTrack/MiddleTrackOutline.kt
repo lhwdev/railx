@@ -2,6 +2,7 @@ package com.lhwdev.minecraft.railx.middleTrack
 
 import com.lhwdev.minecraft.railx.common.CommonTrackBlockOutline
 import com.lhwdev.minecraft.railx.common.TrackBezierPointSelection
+import com.lhwdev.minecraft.railx.common.asPrimary
 import com.lhwdev.minecraft.railx.common.primaryPositions
 import com.lhwdev.minecraft.railx.utils.minecraft.isLoaded
 import com.lhwdev.minecraft.utils.vectors.minus
@@ -20,10 +21,8 @@ import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
-import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
 import net.minecraft.world.entity.ai.attributes.Attributes
-import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.GameType
 import net.minecraft.world.level.LevelAccessor
 import net.minecraft.world.phys.BlockHitResult
@@ -65,18 +64,25 @@ class MiddleBezierPointSelection(
 	}
 }
 
-class MiddleBezierSource(val middlePos: BlockPos, val index: Int) {
+class MiddleBezierSource(val middlePos: BlockPos, val fromPos: BlockPos, val toPos: BlockPos) {
 	companion object {
 		val STREAM_CODEC: StreamCodec<ByteBuf, MiddleBezierSource> = StreamCodec.composite(
 			BlockPos.STREAM_CODEC, MiddleBezierSource::middlePos,
-			ByteBufCodecs.VAR_INT, MiddleBezierSource::index,
+			BlockPos.STREAM_CODEC, MiddleBezierSource::fromPos,
+			BlockPos.STREAM_CODEC, MiddleBezierSource::toPos,
 			::MiddleBezierSource,
 		)
 	}
 	
-	fun resolveCurve(level: BlockGetter): BezierConnection? =
-		(level.getBlockEntity(middlePos) as? MiddleTrackLikeBlockEntity)?.let { it.connectionValues[index] }
-			?.let { if(it.primary) it else it.secondary() }
+	fun resolveCurve(level: LevelAccessor): BezierConnection? {
+		if(!level.isLoaded(middlePos)) return null
+		val middle = level.getBlockEntity(middlePos) as? MiddleTrackLikeBlockEntity ?: return null
+		val match = middle.connectionValues.firstOrNull {
+			val positions = it.primaryPositions
+			positions.first == fromPos && positions.second == toPos
+		} ?: return null
+		return match.asPrimary()
+	}
 }
 
 
@@ -102,7 +108,7 @@ object MiddleTrackOutline {
 		
 		val range = player.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE)
 		val target = RaycastHelper.getTraceTarget(player, min(maxRange, range) + 1, origin)
-		val connections = GlobalConnections[level].toList()
+		val connections = GlobalConnections[level].filter { it.canRender }
 		
 		CommonTrackBlockOutline.pickCurves(
 			connections = connections.map { it.curve },
@@ -111,8 +117,13 @@ object MiddleTrackOutline {
 			maxRange = maxRange,
 		) { index, pick ->
 			val connection = connections[index]
-			val middlePos = connection.allMiddles.minBy { it.distToCenterSqr(player.position()) }
-			val middle = level.getBlockEntity(middlePos) as? MiddleTrackLikeBlockEntity ?: return@pickCurves
+			val middlePos = connection.allMiddles.minByOrNull { it.distToCenterSqr(player.position()) }
+				?: return@pickCurves
+			
+			val middle = level.getBlockEntity(middlePos) as? MiddleTrackLikeBlockEntity
+				?: return@pickCurves
+			if(middle.connectionValues.none { it.primaryPositions == pick.curve.bePositions })
+				return@pickCurves
 			
 			result = MiddleBezierPointSelection(
 				curve = pick.curve,
@@ -122,7 +133,8 @@ object MiddleTrackOutline {
 				tangent = pick.tangent,
 				bezierSource = MiddleBezierSource(
 					middlePos = middlePos,
-					index = middle.connectionValues.indexOfFirst { it.primaryPositions == pick.curve.bePositions },
+					fromPos = pick.curve.bePositions.first,
+					toPos = pick.curve.bePositions.second,
 				),
 			)
 			

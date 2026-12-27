@@ -6,6 +6,7 @@ import com.lhwdev.minecraft.railx.flywheel.VisualManagerType
 import com.lhwdev.minecraft.railx.flywheel.VisualizationManagerContainer
 import com.lhwdev.minecraft.railx.middleTrack.ConnectionMiddleState
 import com.lhwdev.minecraft.railx.middleTrack.GlobalConnections
+import com.lhwdev.minecraft.railx.utils.orFalse
 import dev.engine_room.flywheel.api.task.Plan
 import dev.engine_room.flywheel.api.visual.DynamicVisual
 import dev.engine_room.flywheel.api.visualization.VisualizationContext
@@ -39,7 +40,7 @@ class MiddleTrackVisualManager(primaryTracks: BlockEntityStorage) :
 	override fun beforeFrame(level: LevelAccessor) {
 		if(level !is ClientLevel) return
 		
-		val connections = if(RailXConfig.Server.middleTrack.enabled.isTrue) {
+		val connections = if(RailXConfig.Server.middleTrack.enabled.orFalse) {
 			GlobalConnections[level].filterTo(HashSet()) { it.canRender }
 		} else {
 			emptySet()

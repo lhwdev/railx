@@ -17,7 +17,6 @@ import net.minecraft.client.renderer.RenderType
 import net.minecraft.core.BlockPos
 import net.minecraft.world.level.chunk.status.ChunkStatus
 import net.minecraft.world.phys.AABB
-import net.minecraft.world.phys.Vec3
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent
 import com.simibubi.create.AllBlocks as CreateBlocks
 
@@ -37,7 +36,7 @@ internal object MiddleTrackDebugRenderer {
 		val lines = RenderType.lines()
 		val vertices = buffer.getBuffer(lines)
 		
-		val active = activeEntries(level, camera)
+		val active = activeEntries(level)
 		
 		fun outline(pos: BlockPos, red: Float, green: Float, blue: Float, inflate: Double = 0.0) {
 			val box = AABB(pos).inflate(inflate)
@@ -78,14 +77,15 @@ internal object MiddleTrackDebugRenderer {
 		buffer.endBatch(lines)
 	}
 	
-	private fun activeEntries(level: ClientLevel, camera: Vec3): Set<BlockPos> {
+	private fun activeEntries(level: ClientLevel): Set<BlockPos> {
 		if(!RailXConfig.Server.middleTrack.enabled.orFalse) return emptySet()
-		if(!VisualizationManager.supportsVisualization(level)) return emptySet()
 		
-		val manager = MiddleTrackVisualManager.get(level) ?: return emptySet()
+		val useFlywheel = VisualizationManager.supportsVisualization(level)
+		val manager = if(useFlywheel) MiddleTrackVisualManager.get(level) ?: return emptySet() else null
 		val entries = HashSet<BlockPos>()
 		for(connection in GlobalConnections[level]) {
-			if(!manager.willRender(connection)) continue
+			val isActive = manager?.willRender(connection) ?: connection.isActive
+			if(!isActive) continue
 			
 			for(pos in connection.allMiddles) {
 				if(pos == connection.from) continue

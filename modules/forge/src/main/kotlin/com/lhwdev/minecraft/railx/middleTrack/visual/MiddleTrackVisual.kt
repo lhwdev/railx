@@ -52,7 +52,6 @@ class MiddleTrackVisual(
 			if(bezier?.curve?.hasSameRenderingInputs(curve) == true) return
 			
 			bezier?.delete()
-			if(bezier != null) println("??? why geometry changed")
 			this.bezier = MiddleBezier(curve)
 			observedCurve = curve
 		}

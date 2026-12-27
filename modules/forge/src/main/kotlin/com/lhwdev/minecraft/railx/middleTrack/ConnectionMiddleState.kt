@@ -27,7 +27,7 @@ class ConnectionMiddleState(
 	fun isEmpty(): Boolean =
 		value.isEmpty()
 	
-	var canRender: Boolean = true
+	var canRender: Boolean = false
 		private set
 	
 	val isActive: Boolean
@@ -40,15 +40,25 @@ class ConnectionMiddleState(
 	internal fun matches(candidate: BezierConnection): Boolean =
 		curve.matchesMiddleCurve(candidate)
 	
-	internal fun addEndpoint(endpoint: BlockPos, candidate: BezierConnection) {
+	internal fun revalidate(): Boolean {
+		if(canRender) return true
+		if(curve.isInTrackGraph(level)) {
+			canRender = true
+			return true
+		}
+		return false
+	}
+	
+	
+	fun addEndpoint(endpoint: BlockPos, candidate: BezierConnection) {
 		curve = candidate
 		value += endpoint
 		canRender = true
 	}
 	
-	internal fun addMiddle(middle: BlockPos, valid: Boolean) {
+	fun addMiddle(middle: BlockPos, valid: Boolean) {
 		value += middle
-		canRender = valid
+		if(valid) canRender = true
 	}
 	
 	fun removeMiddle(middle: BlockPos) {
