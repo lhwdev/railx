@@ -57,7 +57,7 @@ object ClientEvents {
 	fun registerGuiOverlays(event: RegisterGuiLayersEvent) {
 		event.registerAbove(
 			VanillaGuiLayers.EXPERIENCE_BAR,
-			RailX.asResource("realistc_speed"),
+			RailX.asResource("realistic_speed"),
 			RealisticSpeedHUD
 		)
 		event.registerAbove(

@@ -1,7 +1,9 @@
 package com.lhwdev.minecraft.railx.common.fakeTracks
 
 import com.lhwdev.minecraft.railx.RailXConfig
+import com.lhwdev.minecraft.railx.common.primaryPositions
 import com.lhwdev.minecraft.railx.middleTrack.MiddleTrackBlockEntity
+import com.lhwdev.minecraft.railx.middleTrack.matchesMiddleCurve
 import com.lhwdev.minecraft.railx.registry.AllBlocks
 import com.lhwdev.minecraft.railx.utils.math.CreateBezier3dWithNormal
 import com.simibubi.create.content.trains.track.BezierConnection
@@ -116,8 +118,14 @@ abstract class FakeTrackStateBase(val curve: BezierConnection) : FakeTrackState(
 			if(AllBlocks.MiddleTrack.has(state)) {
 				val middle = level.getBlockEntity(pos) as? MiddleTrackBlockEntity
 				if(middle != null) {
-					if(middle.connections.none { it.bePositions == curve.bePositions })
+					val existingIndex = middle.connections.indexOfFirst { it.bePositions == curve.bePositions }
+					if(existingIndex == -1) {
 						middle.updateConnections(middle.connections.plus<BezierConnection>(curve))
+					} else if(!middle.connections[existingIndex].matchesMiddleCurve(curve)) {
+						val updated = middle.connections.toMutableList()
+						updated[existingIndex] = curve
+						middle.updateConnections(updated)
+					}
 					FakeTrackBlock.keepAlive(level, pos)
 					return
 				}
@@ -148,7 +156,8 @@ abstract class FakeTrackStateBase(val curve: BezierConnection) : FakeTrackState(
 				return
 			}
 			
-			val previous = middle.connections.indexOfFirst { it.bePositions == curve.bePositions }
+			val positions = curve.primaryPositions
+			val previous = middle.connections.indexOfFirst { it.bePositions == positions }
 			if(previous != -1) {
 				val connections = middle.connections.toMutableList()
 				connections.removeAt(previous)

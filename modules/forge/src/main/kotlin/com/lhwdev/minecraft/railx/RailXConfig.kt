@@ -228,7 +228,7 @@ object RailXConfig {
 			
 			val carriageMaxSize: IntValue = builder
 				.comment("Max size of all metadata stored for carriage, in bytes.")
-				.defineInRange("carriage_metadata.entry_max_size", 512, 0, Int.MAX_VALUE)
+				.defineInRange("carriage_metadata.carriage_max_size", 512, 0, Int.MAX_VALUE)
 		}
 		
 		
