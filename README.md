@@ -1,5 +1,8 @@
 # RailX
 
+Create addon for railway additions, that allows placing tracks at any angle, renders distant track curves well, and
+much more.
+
 Note that this mod is just a toy project. Nothing is expected to work well so be sure to backup your world before using
 this mod.
 
@@ -24,7 +27,7 @@ Flexi tracks can be rotated by holding wrench then dragging the number. Short cl
 Direction, Gradient, Tilt.
 
 **Notes for addon developers**: Thank you for reaching here. I haven't ever thought this mod to have any addon/patch.
-See [API definition](modules/api/src/main/kotlin/com/lhwdev/minecraft/railx/api/flexiTrack) and
+See [API definition](modules/api/src/main/kotlin/com/lhwdev/minecraft/railx/api/flexiTrack) (work in progress) and
 [Implementation](modules/forge/src/main/kotlin/com/lhwdev/minecraft/railx/flexiTrack).
 
 ### `realisticSpeed`
@@ -77,50 +80,3 @@ Can be integrated with special SchematicCannon-Train. In planning stage, if trac
 ground, creates tunnel or bridge. May automatically or manually assign special schematics which is optimized for
 curved and repeated placement. While building, you may build your custom train that handles building. common parts
 may be automated by roller or deployer, while cannon handles special complicated parts.
-
-### 🚧 `carriageMetadata`
-
-Stage: **Nothing Done**
-
-### 🚧 `cab`
-
-Stage: **Nothing Done**
-
-Train control GUIs for more realistic train control.
-Can be integrated with ComputerCraft to provide custom GUI.
-
-### 🚧 `signal`
-
-Stage: **Nothing Done**
-
-Implementing ATS/ATP,ETCS/ATC,TVM etc. Or CTCS controlled by ComputerCraft? (this is scope of ccIntegration)
-
-### 🚧 `ccIntegration`
-
-Stage: **Nothing Done**
-
-### 🚧 `realisticSound`
-
-Stage: **Nothing Done**; Note that this is just my imagination. I cannot write these thing (maybe). There are no
-suitable
-VVVF implementation in Github as far as I know.
-
-Train sound simulation via realistic physical simulation. Pseudo-aerodynamic simulation for steam and diesel, VVVF
-simulation for electric train.
-
-### 🚧 `realisticShape`
-
-Stage: **Nothing Done**; seems much harder than I expected. This is also my dream-car.
-
-- Implement real-world like railroad switch
-  * integrate with Steam 'n Rails, use railroad switch block to determine path, which will be shown by track shape.
-    Switching takes some time, and animation will reflect this.
-  * Implements switch rod, wing rail, guard rail, etc.
-  * Requires procedural track curve rendering.
-
-Note that track model in Create is much more complicated than I expected; it isn't some combination of rectangles.
-They consists of quite- complicated .obj files.
-
-### 🚧 ~~`physicalMovement`~~
-
-Will be implemented if some method of allowing kinetics inside train carriage exists.
