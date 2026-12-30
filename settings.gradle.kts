@@ -62,6 +62,7 @@ dependencyResolutionManagement {
 		
 		maven(url = "https://maven.architectury.dev/") {
 			name = "Architectury required for MrJulsen"
+			content { includeGroupAndSubgroups("dev.architectury") }
 		}
 		
 		maven(url = "https://maven.blamejared.com/") {

@@ -3,8 +3,9 @@ plugins {
 }
 
 dependencies {
-	implementation("org.ow2.asm:asm:9.+")
-	implementation("org.ow2.asm:asm-util:9.+")
+	// align to net.neoforged:neoforge:21.1.247
+	implementation("org.ow2.asm:asm:9.10.1")
+	implementation("org.ow2.asm:asm-util:9.10.1")
 	
 	implementation(kotlin("reflect"))
 	

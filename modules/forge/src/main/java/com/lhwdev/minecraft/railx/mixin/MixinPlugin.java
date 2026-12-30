@@ -1,6 +1,7 @@
 package com.lhwdev.minecraft.railx.mixin;
 
 import com.lhwdev.minecraft.railx.compat.CompatMods;
+import net.neoforged.fml.loading.FMLLoader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -32,6 +33,11 @@ public class MixinPlugin implements IMixinConfigPlugin {
 			var compatMod = mixinClassName.substring(index2, index3);
 			if(!CompatMods.loaded.contains(compatMod)) return false;
 		}
+		
+		if(mixinClassName.startsWith("other.dev", index) && FMLLoader.isProduction()) {
+			return false;
+		}
+		
 		return true;
 	}
 	

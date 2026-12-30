@@ -2,7 +2,6 @@ package com.lhwdev.build.minecraft
 
 import com.github.jengelman.gradle.plugins.shadow.tasks.DependencyFilter
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
-import net.neoforged.moddevgradle.dsl.InternalModelHelper
 import net.neoforged.moddevgradle.dsl.NeoForgeExtension
 import net.neoforged.moddevgradle.internal.utils.ExtensionUtils
 import org.gradle.api.DefaultTask
@@ -34,10 +33,12 @@ open class ModDevPlatformExtension @Inject constructor(private val project: Proj
 	
 	val modDevRuntimeStandalone: NamedDomainObjectProvider<SourceSet>
 	val modDevRuntimeStandaloneJar: TaskProvider<Jar>
+	val standaloneJarFile: Provider<RegularFile>
 	val modDevRuntime: NamedDomainObjectProvider<SourceSet>
 	val modDevRuntimeMods: NamedDomainObjectProvider<Configuration>
 	
 	val projectDependencies: FileCollection
+	val projectDependenciesOutputFile: Provider<RegularFile>
 	private var writeProjectDependencies: TaskProvider<WriteProjectDependencies>? = null
 	
 	// private var mainJarTaskName = "jar"
@@ -56,16 +57,19 @@ open class ModDevPlatformExtension @Inject constructor(private val project: Proj
 		val mainTask = sourceSets.named("main")
 		modDevRuntimeStandalone = sourceSets.register("modDevRuntimeStandalone")
 		
+		val standaloneJarDir = project.layout.buildDirectory.dir("moddevStandalone")
+		val standaloneJarName = "railx-standalone.jar"
+		standaloneJarFile = standaloneJarDir.map { it.file(standaloneJarName) }
+		projectDependenciesOutputFile = project.layout.buildDirectory.file("moddev/project_dependencies.txt")
+		
 		modDevRuntimeStandaloneJar = tasks.register(modDevRuntimeStandalone.get().jarTaskName, Jar::class.java) {
 			description = "Assembles a jar archive containing the classes of the '${modDevRuntimeStandalone.name}'."
 			group = BasePlugin.BUILD_GROUP
 			
 			from(modDevRuntimeStandalone.get().output)
-			destinationDirectory.set(project.layout.buildDirectory.dir("moddevStandalone"))
-			archiveBaseName.set("railx-standalone")
+			destinationDirectory.set(standaloneJarDir)
+			archiveFileName.set(standaloneJarName)
 		}
-		
-		tasks.named("classes") { dependsOn(modDevRuntimeStandaloneJar) }
 		
 		modDevRuntime = sourceSets.register("modDevRuntime") {
 			val main = mainTask.get()
@@ -83,25 +87,25 @@ open class ModDevPlatformExtension @Inject constructor(private val project: Proj
 				extendsFrom(modDevRuntimeMods.get())
 				
 				dependencies.add(project.dependencyFactory.create(main.output))
-				val standalone = modDevRuntimeStandaloneJar.map { it.outputs.files }
-					.let { project.files(it) }
-				dependencies.add(project.dependencyFactory.create(standalone))
+				dependencies.add(project.dependencyFactory.create(project.files(standaloneJarFile)))
 			}
 		}
 		
-		// add to legacyClasspath
+		// Register path-only references during sync so neoForgeIdeSync does not compile the project.
+		// Actual artifact generation is attached via RunModel.taskBefore for game runs.
 		project.afterEvaluate {
 			configurations.named("additionalRuntimeClasspath") {
-				val standaloneJar = modDevRuntimeStandaloneJar.map { it.outputs.files }
-				dependencies.add(project.dependencyFactory.create(project.files(standaloneJar)))
+				dependencies.add(project.dependencyFactory.create(project.files(standaloneJarFile)))
 			}
 			
-			// IDK why task dependency is not added from configuration
+			val prepareModDevRuntime = tasks.register("prepareModDevRuntime") {
+				dependsOn(modDevRuntimeStandaloneJar)
+				writeProjectDependencies?.let { dependsOn(it) }
+			}
+			
 			val neoForge = project.extensions.getByName<NeoForgeExtension>("neoForge")
 			neoForge.runs.configureEach {
-				tasks.named(InternalModelHelper.nameOfRun(this, "write", "legacyClasspath")) {
-					dependsOn(modDevRuntimeStandaloneJar)
-				}
+				taskBefore(prepareModDevRuntime)
 			}
 		}
 		
@@ -116,6 +120,7 @@ open class ModDevPlatformExtension @Inject constructor(private val project: Proj
 		
 		return project.tasks.register("writeProjectDependencies", WriteProjectDependencies::class.java) {
 			files.from(projectDependencies)
+			output.convention(projectDependenciesOutputFile)
 		}
 			.also { writeProjectDependencies = it }
 	}

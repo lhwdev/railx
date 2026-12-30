@@ -1,6 +1,7 @@
 package com.lhwdev.minecraft.railx
 
 import com.lhwdev.minecraft.railx.compat.RailXCompat
+import com.lhwdev.minecraft.railx.config.RailXConfigHubScreen
 import com.lhwdev.minecraft.railx.middleTrack.MiddleTrack
 import com.lhwdev.minecraft.railx.registry.*
 import com.lhwdev.minecraft.railx.registry.registrate.RailXRegistry
@@ -11,7 +12,7 @@ import net.neoforged.bus.api.IEventBus
 import net.neoforged.fml.ModContainer
 import net.neoforged.fml.common.Mod
 import net.neoforged.fml.config.ModConfig
-import net.neoforged.neoforge.client.gui.ConfigurationScreen
+import net.neoforged.fml.loading.FMLLoader
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.Logger
@@ -30,6 +31,11 @@ class RailX(container: ModContainer, bus: IEventBus) {
 		const val Name: String = "RailX"
 		
 		val Logger: Logger = LogManager.getLogger(Id)
+		
+		val isProduction: Boolean = FMLLoader.isProduction()
+		
+		val isDebug: Boolean
+			get() = !isProduction
 		
 		fun errorBreakpoint() {
 			println("error!")

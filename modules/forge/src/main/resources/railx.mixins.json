@@ -98,6 +98,7 @@
     "middleTrack.LevelRendererMixin",
     "middleTrack.TrackBlockOutlineMixin",
     "middleTrack.TrackTargetingClientMixin",
+    "other.dev.TrackMaterialFactoryMixin",
     "splitGraph.TrackGraphVisualizerMixin",
     "throttle.TrainHUDMixin"
   ],

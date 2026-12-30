@@ -22,6 +22,8 @@ subprojects {
 				coreLibrariesVersion = libs.versions.kotlinStdlib.get()
 				compilerOptions {
 					optIn.add("kotlin.time.ExperimentalTime")
+					// TailCallAsyncStackTraceEntryKt was added in Kotlin 2.3+
+					freeCompilerArgs.add("-XXLanguage:-WrapContinuationForTailCallFunctions")
 				}
 			}
 		}

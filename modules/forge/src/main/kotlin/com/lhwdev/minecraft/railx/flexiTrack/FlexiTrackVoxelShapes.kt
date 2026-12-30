@@ -260,8 +260,8 @@ open class FlexiTrackVoxelShapes {
 			var bestNormalSign = 1
 			
 			var deltaOn = delta.dot(dx)
-			val threshold = delta.lengthSquared() * 0.01
-			if(abs(deltaOn) > threshold) { // TODO: does not take care of edge-cases (literally)
+			val thresholdSq = delta.lengthSquared() * 1e-6
+			if(deltaOn * deltaOn > thresholdSq) { // does not take care of edge-cases (literally)
 				val fromOnX = from.dot(dx)
 				
 				// 1. on -x face
@@ -288,7 +288,7 @@ open class FlexiTrackVoxelShapes {
 			}
 			
 			deltaOn = delta.dot(dy)
-			if(abs(deltaOn) > threshold) {
+			if(deltaOn * deltaOn > thresholdSq) {
 				val fromOnY = from.dot(dy)
 				
 				// 3. on +y face
@@ -315,7 +315,7 @@ open class FlexiTrackVoxelShapes {
 			}
 			
 			deltaOn = delta.dot(dz)
-			if(abs(deltaOn) > threshold) {
+			if(deltaOn * deltaOn > thresholdSq) {
 				val fromOnZ = from.dot(dz)
 				
 				// 5. on -z face

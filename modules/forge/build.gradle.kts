@@ -86,22 +86,28 @@ neoForge {
 		configureEach {
 			sourceSet = modDevPlatform.modDevRuntime
 			jvmArguments.add(
-				modDevPlatform.modDevRuntimeStandaloneJar
-					.flatMap { it.archiveFile }
+				modDevPlatform.standaloneJarFile
 					.map { "-javaagent:${it.asFile.absolutePath}" }
 			)
 			
-			// Recommended logging data for a userdev environment
-			// The markers can be added/remove as needed separated by commas.
-			// "SCAN": For mods scan.
-			// "REGISTRIES": For firing of registry events.
-			// "REGISTRYDUMP": For getting the contents of all registries.
+			jvmArguments.addAll(
+				"-XX:+IgnoreUnrecognizedVMOptions",
+				"-XX:+AllowEnhancedClassRedefinition",
+			)
+			
+			
+			systemProperty(
+				"railx.configPreviewOutputDir",
+				file("src/generated/resources/assets/railx/textures/gui/config_preview").absolutePath,
+			)
+			
+			systemProperty("railways.dev.skipLoggerRestoration", "true") // Crashes on Windows
 			systemProperty("forge.logging.markers", "SCAN")
 			systemProperty("railx_mixin_bypass", "true")
 			systemProperty("mixin.debug.countInjections", "false")
 			systemProperties.put(
 				"railx.project_dependencies_file",
-				modDevPlatform.projectDependenciesFile.map { it.asFile.absolutePath }
+				modDevPlatform.projectDependenciesOutputFile.map { it.asFile.absolutePath }
 			)
 			
 			logLevel = org.slf4j.event.Level.DEBUG
@@ -184,13 +190,15 @@ tasks.shadowJar {
 
 
 file("build/mod_output_path.txt").let { output ->
-	val jar = tasks.getByName<Jar>("shadowJar")
 	if(output.exists()) {
+		val jar = tasks.named<Jar>("shadowJar")
 		val copyModJarToServer by tasks.registering(Copy::class) {
 			from(jar)
 			into(output.readText().trim())
 		}
-		jar.finalizedBy(copyModJarToServer)
+		jar.configure {
+			finalizedBy(copyModJarToServer)
+		}
 	}
 }
 
@@ -208,7 +216,7 @@ var generateModMetadata = tasks.register<ProcessResources>("generateModMetadata"
 		"minecraft_version_range" to "[1.21.1,1.22)",
 		"neo_version" to libs.versions.neoForge.get(),
 		"neo_version_range" to "[21,)",
-		"loader_version_range" to "[5.3,)",
+		"loader_version_range" to "[5.10,)",
 		"mod_id" to modId,
 		"mod_name" to "RailX",
 		"mod_license" to "All Rights Reserved",
