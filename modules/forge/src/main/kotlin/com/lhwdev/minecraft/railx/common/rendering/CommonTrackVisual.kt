@@ -9,6 +9,8 @@ import com.mojang.blaze3d.vertex.PoseStack
 import com.simibubi.create.AllPartialModels
 import com.simibubi.create.content.trains.track.BezierConnection
 import com.simibubi.create.foundation.render.SpecialModels
+import dev.engine_room.flywheel.api.backend.Backend
+import dev.engine_room.flywheel.api.backend.BackendManager
 import dev.engine_room.flywheel.api.instance.Instance
 import dev.engine_room.flywheel.api.visual.DynamicVisual
 import dev.engine_room.flywheel.api.visual.SectionTrackedVisual.SectionCollector
@@ -26,6 +28,7 @@ import net.createmod.catnip.data.Iterate
 import net.minecraft.core.BlockPos
 import net.minecraft.core.SectionPos
 import net.minecraft.core.Vec3i
+import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 import org.joml.FrustumIntersection
@@ -97,7 +100,12 @@ abstract class CommonTrackVisual(context: VisualizationContext) : CommonVisual(c
 	}
 	
 	override fun beginFrame(ctx: DynamicVisual.Context) {
-		if(RailXConfig.Client.common.cullTrackCurves.isFalse) {
+		// Flywheel's indirect backend already performs GPU frustum/occlusion culling, and
+		// toggling setVisible() triggers IndirectInstancer$InstancePage.takeFrom corruption in Flywheel 1.0.6.
+		if(
+			RailXConfig.Client.common.cullTrackCurves.isFalse ||
+			Backend.REGISTRY.getId(BackendManager.currentBackend()) == IndirectBackendId
+		) {
 			for(bezier in beziers) {
 				bezier.setVisible(true)
 			}
@@ -272,5 +280,9 @@ abstract class CommonTrackVisual(context: VisualizationContext) : CommonVisual(c
 			for(beamCap in beamCaps)
 				for(cap in beamCap) cap.forEach(to)
 		}
+	}
+	
+	companion object {
+		private val IndirectBackendId = ResourceLocation.fromNamespaceAndPath("flywheel", "indirect")
 	}
 }
