@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.middleTrack;
 
-
 import com.lhwdev.minecraft.railx.middleTrack.MiddleTrackClient;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.LevelRenderer;

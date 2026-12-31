@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.compat.loconautics.carriageTilt;
 
-
 import com.lycoris.loconautics.trainphysics.glue.CarriageRoll;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;

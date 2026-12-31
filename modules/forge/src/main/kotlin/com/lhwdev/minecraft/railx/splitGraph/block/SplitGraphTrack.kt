@@ -13,6 +13,7 @@ import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.Vec3
 
+
 interface SplitGraphTrack : ITrackBlock {
 	fun getPoint(world: BlockGetter, pos: BlockPos, state: BlockState): SplitGraphPoint
 	

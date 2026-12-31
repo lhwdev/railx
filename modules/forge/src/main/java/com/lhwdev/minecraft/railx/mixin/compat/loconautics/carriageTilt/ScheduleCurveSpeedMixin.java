@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.compat.loconautics.carriageTilt;
 
-
 import com.lhwdev.minecraft.railx.compat.loconautics.ScheduleCurveCant;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;

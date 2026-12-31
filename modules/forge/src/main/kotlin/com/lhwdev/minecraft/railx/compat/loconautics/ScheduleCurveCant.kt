@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.compat.loconautics
 
-
 import com.lhwdev.minecraft.railx.RailXConfig
 import com.lycoris.loconautics.trainphysics.rail.RailSeams
 import com.lycoris.loconautics.trainphysics.rail.RailSeams.hostIdOf

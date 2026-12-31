@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.other.dev;
 
-
 import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.content.trains.track.TrackMaterialFactory;
 import org.spongepowered.asm.mixin.Mixin;

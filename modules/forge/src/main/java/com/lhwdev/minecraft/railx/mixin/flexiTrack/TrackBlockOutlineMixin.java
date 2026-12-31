@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.flexiTrack;
 
-
 import com.lhwdev.minecraft.railx.RailXConfig;
 import com.lhwdev.minecraft.railx.flexiTrack.FlexiTrackBlockOutline;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;

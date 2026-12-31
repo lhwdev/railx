@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.middleTrack.renderer
 
-
 import com.lhwdev.minecraft.railx.RailXConfig
 import com.lhwdev.minecraft.railx.middleTrack.GlobalConnections
 import com.lhwdev.minecraft.railx.middleTrack.MiddleTrackBlockEntity

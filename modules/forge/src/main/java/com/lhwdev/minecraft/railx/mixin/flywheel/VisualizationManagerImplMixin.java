@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.flywheel;
 
-
 import com.lhwdev.minecraft.railx.flywheel.VisualManagers;
 import com.lhwdev.minecraft.railx.flywheel.VisualizationManagerContainer;
 import dev.engine_room.flywheel.api.backend.RenderContext;

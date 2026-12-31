@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.compat.createrailwaysnavigator.splitGraph;
 
-
 import com.lhwdev.minecraft.railx.splitGraph.TrackGraphConnectedIdUtils;
 import com.llamalad7.mixinextras.expression.Definition;
 import com.llamalad7.mixinextras.expression.Expression;

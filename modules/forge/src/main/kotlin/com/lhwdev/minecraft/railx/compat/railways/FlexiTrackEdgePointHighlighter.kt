@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.compat.railways
 
-
 import com.lhwdev.minecraft.railx.flexiTrack.FlexiTrackBlock
 import com.lhwdev.minecraft.railx.flexiTrack.FlexiTrackBlockEntity
 import com.mojang.blaze3d.vertex.PoseStack

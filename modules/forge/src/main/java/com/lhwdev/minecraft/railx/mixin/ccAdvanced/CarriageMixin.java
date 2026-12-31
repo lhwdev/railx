@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.ccAdvanced;
 
-
 import com.lhwdev.minecraft.railx.ccAdvanced.CarriageMetadata;
 import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.graph.DimensionPalette;

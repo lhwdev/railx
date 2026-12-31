@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.flywheel;
 
-
 import com.lhwdev.minecraft.railx.flywheel.TrackVisual_BezierTrackVisualExtension;
 import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.TrackVisual;

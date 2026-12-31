@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.flexiTrack;
 
-
 import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.content.trains.track.TrackPlacement;

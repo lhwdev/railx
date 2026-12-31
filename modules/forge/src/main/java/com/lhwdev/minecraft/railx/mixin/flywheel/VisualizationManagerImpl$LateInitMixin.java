@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.flywheel;
 
-
 import com.google.common.collect.ImmutableList;
 import com.lhwdev.minecraft.railx.flywheel.VisualManagerExtension;
 import com.lhwdev.minecraft.railx.flywheel.VisualizationManagerContainer;

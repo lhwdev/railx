@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.flexiTrack.graph
 
-
 import com.simibubi.create.content.trains.graph.TrackNodeLocation
 import net.minecraft.nbt.ByteArrayTag
 import net.minecraft.nbt.Tag

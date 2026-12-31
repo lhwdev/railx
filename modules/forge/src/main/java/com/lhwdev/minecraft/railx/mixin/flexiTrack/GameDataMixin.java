@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.flexiTrack;
 
-
 import com.lhwdev.minecraft.railx.flexiTrack.mixin.GameDataMixinHelper;
 import net.minecraft.core.IdMapper;
 import net.minecraft.world.level.block.state.BlockState;

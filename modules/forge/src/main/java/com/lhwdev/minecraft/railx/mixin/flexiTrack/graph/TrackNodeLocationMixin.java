@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.flexiTrack.graph;
 
-
 import com.lhwdev.minecraft.railx.flexiTrack.graph.ITrackNodeLocation;
 import com.lhwdev.minecraft.railx.flexiTrack.graph.TrackNodeLocationDelta;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;

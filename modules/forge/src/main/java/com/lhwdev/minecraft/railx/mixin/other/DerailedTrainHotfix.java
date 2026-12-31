@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.other;
 
-
 import com.llamalad7.mixinextras.sugar.Local;
 import com.simibubi.create.content.trains.entity.Carriage;
 import com.simibubi.create.content.trains.graph.DimensionPalette;

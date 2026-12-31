@@ -1,6 +1,5 @@
 package com.lhwdev.minecraft.railx.mixin.compat.railways;
 
-
 import com.lhwdev.minecraft.railx.compat.railways.FlexiTrackEdgePointHighlighter;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
