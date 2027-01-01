@@ -1,15 +1,13 @@
 package com.lhwdev.minecraft.railx.registry
 
-import com.simibubi.create.infrastructure.ponder.AllCreatePonderTags
-import com.tterrag.registrate.util.entry.RegistryEntry
 import net.createmod.ponder.api.registration.PonderTagRegistrationHelper
 import net.minecraft.resources.ResourceLocation
 
 
 object AllPonderTags {
 	fun register(helper: PonderTagRegistrationHelper<ResourceLocation>) {
-		val helper = helper.withKeyFunction(RegistryEntry<*, *>::getId)
-		helper.addToTag(AllCreatePonderTags.TRAIN_RELATED)
-			.add(AllBlocks.FlexiTrack)
+		// Flexi track blocks are registered without an item form; adding AllBlocks.FlexiTrack
+		// to AllCreatePonderTags.TRAIN_RELATED adds a blank slot to PonderTagScreen.
+		// Create's normal track is already in TRAIN_RELATED.
 	}
 }
