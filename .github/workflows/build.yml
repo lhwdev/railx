@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -57,3 +57,21 @@ jobs:
           name: flywheel-indirect-fix-1.0.0
           path: flywheel-indirect-fix-1.0.0.jar
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: flywheel-indirect-fix-1.0.0
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" flywheel-indirect-fix-1.0.0.jar --clobber
+          else
+            SHA256=$(sha256sum flywheel-indirect-fix-1.0.0.jar | awk '{print $1}')
+            gh release create "$TAG" flywheel-indirect-fix-1.0.0.jar \
+              --target "$GITHUB_SHA" \
+              --title "Flywheel Indirect Fix 1.0.0" \
+              --notes "Temporary client-side workaround jar for the Flywheel 1.0.6 \`IndirectInstancer\$InstancePage.takeFrom\` bug (https://github.com/Engine-Room/Flywheel/issues/329). Not a RailX release; only targets Flywheel \`[1.0.6,1.0.7)\` on NeoForge 1.21.1.
+
+          - SHA-256: \`$SHA256\`" \
+              --latest=false
+          fi
