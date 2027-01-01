@@ -1,0 +1,36 @@
+modLoader = "lowcodefml"
+loaderVersion = "[0,)"
+license = "All Rights Reserved"
+issueTrackerURL = "https://github.com/Engine-Room/Flywheel/issues/329"
+
+[[mods]]
+modId = "flywheel_indirect_fix"
+version = "1.0.0"
+displayName = "Flywheel Indirect Fix"
+authors = "lhwdev"
+displayTest = "IGNORE_ALL_VERSION"
+description = '''Temporary workaround for Flywheel 1.0.6 IndirectInstancer$InstancePage.takeFrom bug (Engine-Room/Flywheel#329).'''
+
+[[mixins]]
+config = "flywheel_indirect_fix.mixins.json"
+
+[[dependencies.flywheel_indirect_fix]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.flywheel_indirect_fix]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.flywheel_indirect_fix]]
+modId = "flywheel"
+type = "required"
+versionRange = "[1.0.6,1.0.7)"
+ordering = "AFTER"
+side = "CLIENT"

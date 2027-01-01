@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.lhwdev.minecraft.flywheel_indirect_fix.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "IndirectInstancer$InstancePageMixin",
+    "IndirectInstancerAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,59 @@
+name: Build flywheel-indirect-fix
+
+on:
+  push:
+    branches:
+      - flywheel-indirect-fix
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Download compile-only dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/deps"
+          curl -fsSL -o "$RUNNER_TEMP/deps/flywheel-neoforge-1.21.1-1.0.6.jar" \
+            "https://maven.createmod.net/dev/engine-room/flywheel/flywheel-neoforge-1.21.1/1.0.6/flywheel-neoforge-1.21.1-1.0.6.jar"
+          curl -fsSL -o "$RUNNER_TEMP/deps/sponge-mixin-0.15.2+mixin.0.8.7.jar" \
+            "https://maven.fabricmc.net/net/fabricmc/sponge-mixin/0.15.2+mixin.0.8.7/sponge-mixin-0.15.2+mixin.0.8.7.jar"
+
+      - name: Compile mixins
+        run: |
+          mkdir -p classes
+          javac --release 21 -proc:none \
+            -cp "$RUNNER_TEMP/deps/flywheel-neoforge-1.21.1-1.0.6.jar:$RUNNER_TEMP/deps/sponge-mixin-0.15.2+mixin.0.8.7.jar" \
+            -d classes \
+            src/com/lhwdev/minecraft/flywheel_indirect_fix/mixin/IndirectInstancerAccessor.java \
+            'src/com/lhwdev/minecraft/flywheel_indirect_fix/mixin/IndirectInstancer$InstancePageMixin.java'
+
+      - name: Package jar
+        run: |
+          jar --create --file flywheel-indirect-fix-1.0.0.jar -C classes . -C resources .
+          {
+            echo "### flywheel-indirect-fix-1.0.0.jar"
+            echo '```'
+            sha256sum flywheel-indirect-fix-1.0.0.jar
+            jar --list --file flywheel-indirect-fix-1.0.0.jar
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload jar artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flywheel-indirect-fix-1.0.0
+          path: flywheel-indirect-fix-1.0.0.jar
+          if-no-files-found: error
